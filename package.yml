@@ -1,0 +1,139 @@
+package: bitv_test
+version: '1.0.0'
+author: 'Friends Of REDAXO'
+supportpage: https://github.com/FriendsOfREDAXO/bitv_test
+
+requires:
+  redaxo: '>=5.16'
+  php: '>=8.2'
+  packages:
+    yrewrite: '>=2.0'
+
+page:
+  title: BITV-Test
+  icon: rex-icon fa-check-square-o
+  block: system
+  prio: 23
+  perm: bitv_test[]
+  subpages:
+    dashboard:
+      title: Dashboard
+      perm: bitv_test[dashboard]
+    website:
+      title: Website
+      perm: bitv_test[frontend]
+      subpages:
+        frontend:
+          title: Prüfen
+          subPath: pages/frontend.php
+        findings:
+          title: Befunde
+          subPath: pages/findings.php
+        sitemap:
+          title: Sitemap
+          subPath: pages/sitemap.php
+        media:
+          title: Medien
+          subPath: pages/media.php
+    test:
+      title: Tests
+      perm: bitv_test[test]
+      subpages:
+        # Titel mit Prozent-Abzeichen setzt boot.php
+        p1:
+          title: Wahrnehmbar
+          subPath: pages/principle.php
+        p2:
+          title: Bedienbar
+          subPath: pages/principle.php
+        p3:
+          title: Verständlich
+          subPath: pages/principle.php
+        p4:
+          title: Robust
+          subPath: pages/principle.php
+        p5:
+          title: Weitere Anforderungen
+          subPath: pages/principle.php
+        p6:
+          title: Weitere Pflichtangaben
+          subPath: pages/principle.php
+    report:
+      title: Prüfbericht
+      perm: bitv_test[report]
+      subpages:
+        bericht:
+          title: Bericht
+          subPath: pages/report.php
+        schritte:
+          title: Prüfliste
+          subPath: pages/steps.php
+        chronik:
+          title: Chronik
+          subPath: pages/chronik.php
+        periode:
+          title: Wochen- und Monatsbericht
+          subPath: pages/periode.php
+    declaration:
+      title: Erklärung
+      perm: bitv_test[declaration]
+    # Rechts: zuerst Info (ganz außen), dann Einstellungen (pull-right dreht die Reihenfolge)
+    info:
+      title: Info
+      itemclass: pull-right
+      subpages:
+        anleitung:
+          title: Anleitung
+          subPath: pages/anleitung.php
+        changelog:
+          title: Changelog
+          subPath: CHANGELOG.md
+        lizenz:
+          title: Lizenz
+          subPath: LICENSE.md
+    settings:
+      title: Einstellungen
+      itemclass: pull-right
+      perm: bitv_test[settings]
+      subpages:
+        scan:
+          title: Prüfumfang
+          subPath: pages/settings.scan.php
+        exclude:
+          title: Ausschlüsse und Befunde
+          subPath: pages/settings.exclude.php
+        automatik:
+          title: Automatik
+          subPath: pages/settings.automatik.php
+        browser:
+          title: Genaue Prüfung
+          subPath: pages/settings.browser.php
+        daten:
+          title: Daten
+          subPath: pages/settings.daten.php
+    # Links neben „Einstellungen“: Schritt-für-Schritt-Hilfe für alle, die eine Website prüfen
+    howto:
+      title: So prüfen Sie
+      itemclass: pull-right
+      subpages:
+        start:
+          title: Überblick
+          subPath: docs/pruefen/01-ueberblick.md
+        automatisch:
+          title: 1 · Automatisch prüfen
+          subPath: docs/pruefen/02-automatisch-pruefen.md
+        befunde:
+          title: 2 · Befunde beheben
+          subPath: docs/pruefen/03-befunde-beheben.md
+        browser:
+          title: 3 · Genaue Prüfung
+          subPath: docs/pruefen/04-genaue-pruefung.md
+        handarbeit:
+          title: 4 · Von Hand prüfen
+          subPath: docs/pruefen/05-von-hand-pruefen.md
+        bericht:
+          title: 5 · Bericht und Erklärung
+          subPath: docs/pruefen/06-bericht-und-erklaerung.md
+        begriffe:
+          title: Begriffe erklärt
+          subPath: docs/pruefen/07-begriffe-erklaert.md

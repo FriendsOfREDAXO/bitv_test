@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Fehlalarme dürfen hier nicht auftreten</title><meta name="description" content="x"></head>
+<body>
+<a href="#inhalt">Zum Inhalt</a>
+<main id="inhalt">
+<h1>Fehlalarme</h1>
+<form>
+  <label for="name">Name</label><input type="text" id="name" name="name" autocomplete="name">
+  <div style="display:none" aria-hidden="true"><input type="text" name="email_confirm" tabindex="-1"></div>
+</form>
+<button :aria-label="open ? 'Schließen' : 'Öffnen'"><svg></svg></button>
+<button type="button" aria-label="Menü"><svg aria-hidden="true"></svg></button>
+<a href="/x" aria-label="Zur Startseite"><svg></svg></a>
+<video autoplay muted loop playsinline src="/media/hintergrund.mp4"></video>
+<a href="/b"><img src="/media/logo.png"></a>
+</main>
+</body>
+</html>
