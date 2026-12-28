@@ -7,7 +7,7 @@ Prüfschritte zur **BITV 2.0 / WCAG 2.1 & 2.2 / EN 301 549** im REDAXO-Backend b
 ## So arbeiten Sie damit
 
 1. **Dashboard:** Gesamtstand, Stand je Prinzip, nächste Schritte.
-2. **Website → Prüfen:** Schnellprüfung (Server) über alle Seiten und, wenn Sa11y im Frontend läuft, die Genaue Prüfung (Browser). Ergebnisse unter **Befunde**, je Seite in der **Sitemap**, Bilder und Dokumente unter **Medien**.
+2. **Website → Prüfen:** Schnellprüfung (Server) über alle Seiten und Genaue Prüfung (Browser, mit dem mitgelieferten axe-core). Was beide finden, zählt nur einmal. Ergebnisse unter **Befunde**, je Seite in der **Sitemap**, Bilder und Dokumente unter **Medien**.
 3. **Tests:** bis zu sechs Gruppen (*Wahrnehmbar*, *Bedienbar*, *Verständlich*, *Robust*, *Weitere Anforderungen*, *Weitere Pflichtangaben*). Welche Gruppen erscheinen, hängt vom Prüfprofil ab: WCAG zeigt nur die ersten vier, EN 301 549 zusätzlich *Weitere Anforderungen*, BITV 2.0 alle sechs. Jeder Prüfschritt hat Ziel und Prüfanleitung (aufklappbar), eine Bewertung und eine Notiz. Änderungen werden **sofort gespeichert**, der Verlauf zeigt wer wann was geändert hat.
 4. **Prüfbericht** mit drei Reitern: **Bericht** (Bildschirm, Druck/PDF, CSV, E-Mail; Bereiche wählbar), **Prüfliste** aller Prüfschritte (druckbar), **Chronik** (was ist wann passiert: Läufe, Einzelprüfungen, Seitenänderungen, Bewertungen, mit Wochendiagrammen) und **Wochen- und Monatsbericht** (für Kunden oder intern, mit Diagramm, per E-Mail oder automatisch).
 5. **Erklärung:** Erklärung zur Barrierefreiheit erstellen; im Frontend über das Modul oder den Platzhalter `{{bitv_erklaerung}}` (Text) und `{{bitv_erklaerung_titel}}` (Überschrift) in jedem Editor.

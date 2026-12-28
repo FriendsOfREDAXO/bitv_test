@@ -366,16 +366,21 @@ final class BitvBrowser
     }
 
     /**
-     * Ergebnisse je Adresse.
+     * Ergebnisse je Adresse. Ohne Befunde, die die Schnellprüfung an derselben Stelle schon meldet (sie zählen sonst doppelt).
      *
+     * @param bool $withDuplicates auch diese doppelten Befunde liefern
      * @return array<string,array{ts:int,findings:list<array<string,mixed>>}>
      */
-    public static function all(?string $onlyUrl = null): array
+    public static function all(?string $onlyUrl = null, bool $withDuplicates = false): array
     {
         $out = [];
         $sql = 'SELECT url, test, severity, message, selector, snippet, checked_at checked_raw FROM ' . rex::getTable('bitv_test_browser')
             . (null !== $onlyUrl ? ' WHERE url = :u' : '') . " ORDER BY (severity = 'error') DESC, id";
-        foreach (rex_sql::factory()->getArray($sql, null !== $onlyUrl ? ['u' => $onlyUrl] : []) as $r) {
+        $rows = rex_sql::factory()->getArray($sql, null !== $onlyUrl ? ['u' => $onlyUrl] : []);
+        if ($rows && !$withDuplicates) {
+            $rows = BitvDedupe::split($rows, self::latestServerFindings($onlyUrl))['rest'];
+        }
+        foreach ($rows as $r) {
             $out[$r['url']]['ts'] = max((int) ($out[$r['url']]['ts'] ?? 0), (int) strtotime((string) $r['checked_raw']));
             $out[$r['url']]['findings'] ??= [];
             if ('_checked' === $r['test'] || count($out[$r['url']]['findings']) >= 30) {
@@ -385,6 +390,21 @@ final class BitvBrowser
             $out[$r['url']]['findings'][] = ['severity' => $r['severity'], 'title' => $title, 'fix' => '', 'step' => $step, 'selector' => $r['selector'], 'snippet' => (string) $r['snippet'], 'message' => '' !== trim((string) $r['message']) && !str_contains((string) $r['message'], '[object ') ? $r['message'] : $title . ' (Prüfung im Browser)', 'src' => 'Browser'];
         }
         return $out;
+    }
+
+    /**
+     * Fehler und Hinweise der Schnellprüfung, je Adresse aus ihrer letzten Prüfung (Gesamtlauf oder Einzelprüfung).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private static function latestServerFindings(?string $onlyUrl): array
+    {
+        $p = rex::getTable('bitv_test_pages');
+        return rex_sql::factory()->getArray(
+            'SELECT f.url, f.rule, f.severity, f.snippet FROM ' . rex::getTable('bitv_test_findings') . " f JOIN $p p ON p.url = f.url AND p.scan_id = f.scan_id"
+            . " JOIN (SELECT MAX(id) mid FROM $p" . (null !== $onlyUrl ? ' WHERE url = :u' : '') . " GROUP BY url) m ON m.mid = p.id WHERE f.severity IN ('error', 'warning') ORDER BY f.id",
+            null !== $onlyUrl ? ['u' => $onlyUrl] : [],
+        );
     }
 
     /**
@@ -447,7 +467,7 @@ final class BitvBrowser
     /**
      * Alle Einzelbefunde (für die Seite „Befunde“ und die API), nach Schweregrad und Prüfschritt filterbar.
      *
-     * @return list<array{url:string,title:string,step:?string,severity:string,message:string,selector:string,clang:?int}>
+     * @return list<array{url:string,test:string,title:string,step:?string,severity:string,message:string,selector:string,clang:?int}>
      */
     public static function findingRows(string $severity = '', string $step = '', int $limit = 500, ?int $clang = null): array
     {
@@ -460,7 +480,7 @@ final class BitvBrowser
                 continue;
             }
             $msg = trim((string) $r['message']);
-            $out[] = ['url' => $r['url'], 'title' => $title, 'step' => $st, 'severity' => $r['severity'], 'message' => '' !== $msg && !str_contains($msg, '[object ') ? $msg : $title, 'selector' => (string) $r['selector'], 'snippet' => (string) $r['snippet'], 'clang' => null === $r['clang_id'] ? null : (int) $r['clang_id']];
+            $out[] = ['url' => $r['url'], 'test' => (string) $r['test'], 'title' => $title, 'step' => $st, 'severity' => $r['severity'], 'message' => '' !== $msg && !str_contains($msg, '[object ') ? $msg : $title, 'selector' => (string) $r['selector'], 'snippet' => (string) $r['snippet'], 'clang' => null === $r['clang_id'] ? null : (int) $r['clang_id']];
         }
         return $out;
     }

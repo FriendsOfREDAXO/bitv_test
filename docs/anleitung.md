@@ -6,7 +6,7 @@ Diese Seite erklärt, wie Sie den BITV-Test **einrichten und betreiben**. Wie Re
 
 1. AddOn in `redaxo/src/addons/bitv_test` ablegen und im Backend unter **AddOns** installieren und aktivieren.
 2. Beim Update genügt „Neu installieren“. Bewertungen, Verlauf und Einstellungen bleiben erhalten. Die Tabelle `bitv_test_rescan` wird bei Bedarf angelegt und übernimmt alte Einträge aus `rex_config`.
-3. Optional aktivieren: **cronjob** (regelmäßige Prüfung und Bericht), **FOR Sa11y** (Genaue Prüfung).
+3. Optional aktivieren: **cronjob** (regelmäßige Prüfung und Bericht), **FOR Sa11y** (zusätzliche Hinweise in der Genauen Prüfung, keine Voraussetzung).
 4. Nach einem Update ab 0.19 prüfen: Das Recht `bitv_test[structure]` (Spalte „Barrierefreiheit“ in der Strukturverwaltung) müssen Sie den gewünschten Rollen selbst zuweisen; Admins sehen die Spalte immer. Für den Cronjob muss ein Systemcron laufen (Abschnitt 4).
 
 Die Datenbank ergänzt das Update selbst (zum Beispiel die Spalte `findings.recurring_of` für wiederkehrende Befunde). Das gilt auch, wenn Sie den Ordner einfach ersetzen (ohne Installer): Beim ersten Aufruf im Backend oder auf der Konsole legt das AddOn fehlende Tabellen und Spalten an.
@@ -22,7 +22,7 @@ Jeder Menüpunkt hat ein eigenes Recht, damit Sie Rollen fein abstufen können:
 | `bitv_test[test]` | Prüfschritte bewerten |
 | `bitv_test[report]` | Prüfbericht, Prüfliste, Chronik, Wochen- und Monatsbericht |
 | `bitv_test[declaration]` | Erklärung zur Barrierefreiheit |
-| `bitv_test[frontend]` | Website: Prüfen, Befunde, Sitemap, Genaue Prüfung. Nur Benutzer mit diesem Recht senden Sa11y-Ergebnisse. |
+| `bitv_test[frontend]` | Website: Prüfen, Befunde, Sitemap, Genaue Prüfung. Nur Benutzer mit diesem Recht senden Ergebnisse der Genauen Prüfung. |
 | `bitv_test[settings]` | Einstellungen ändern, Sicherung einspielen, zurücksetzen |
 | `bitv_test[structure]` | Spalte „Barrierefreiheit“ in der Strukturverwaltung (Artikel- und Kategorienliste) sehen. Ohne dieses Recht bleibt die Strukturverwaltung unverändert; Admins sehen die Spalte immer. |
 
@@ -86,6 +86,7 @@ Mit **Per E-Mail senden** geht der Bericht an die Empfänger der Einstellungen, 
 - Voraussetzungen: Sie sind im Backend **angemeldet**, haben das Recht `bitv_test[frontend]`, Frontend und Backend liegen auf **derselben Domain**.
 - Grenzen: Die Prüfung läuft nur, solange das Fenster offen ist (nicht nachts per Cronjob). Automatische Prüfung findet nur einen Teil der Probleme; die manuelle Prüfung bleibt nötig. Externe Prüfwerkzeuge können ihre Ergebnisse über die API liefern (Abschnitt 9).
 - axe-core und Sa11y können zusammen laufen: Die Ergebnisse beider Quellen stehen nebeneinander, ein neuer Lauf ersetzt je Quelle nur die eigenen Befunde.
+- Meldet die Genaue Prüfung denselben Fehler am selben Element wie die Schnellprüfung, zählt er in Dashboard, Befunden, Sitemap und Artikel nur einmal. Unter **Befunde** mit der Quelle „Genaue Prüfung“, im Prüfbericht und in der API stehen weiterhin alle Ergebnisse je Quelle. Im Zweifel (zum Beispiel wenn JavaScript das Element verändert) bleiben beide Befunde stehen.
 - Ausgeblendete Bereiche (**Ausschlüsse und Befunde → Ausgeblendete Bereiche (CSS)**, zum Beispiel `.sa11y-ignore`) gelten auch für axe.
 
 ### Sa11y (optional, zusätzlich)

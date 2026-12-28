@@ -624,7 +624,7 @@ final class BitvService
     {
         $st = self::articleStatus($articleId, $clang);
         $url = class_exists('rex_yrewrite') ? (string) rex_yrewrite::getFullUrlByArticleId($articleId, $clang) : '';
-        $browser = '' !== $url ? (BitvBrowser::all($url)[$url] ?? null) : null;
+        $browser = '' !== $url ? (BitvBrowser::all($url, true)[$url] ?? null) : null;
         if ($browser && BitvBrowser::isStale((int) $browser['ts'], $articleId)) {
             $browser = null;
         }

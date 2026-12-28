@@ -9,7 +9,7 @@ Jetzt sehen Sie, was der Computer gefunden hat, und räumen es Stück für Stüc
 3. Beginnen Sie mit den **Fehlern**.
 4. Jede **Karte** ist ein Problem: oben der Titel mit Schweregrad, Prüfschritt und Quelle, rechts die Zahl der Befunde und Seiten, darunter der Vorschlag „So beheben Sie es“. Ein Klick auf die Karte (oder die Taste Enter) klappt die betroffenen Seiten auf, **Alle aufklappen** öffnet alle Karten.
 
-Gleiche Probleme sind zu einer Karte zusammengefasst. Steckt derselbe Fehler an derselben Stelle auf vielen Seiten (meist in Kopf, Fuß oder Navigation), steht er nur einmal da, mit dem Hinweis „wiederkehrend auf n Seiten“. Unter **Betroffene Seiten** klappen Sie die Liste aller Seiten auf. Beheben Sie ihn an der gemeinsamen Stelle, ist er überall weg. Zu jedem Eintrag sehen Sie:
+Gleiche Probleme sind zu einer Karte zusammengefasst. Steckt derselbe Fehler an derselben Stelle auf vielen Seiten (meist in Kopf, Fuß oder Navigation), steht er nur einmal da, mit dem Hinweis „wiederkehrend auf n Seiten“. Unter **Betroffene Seiten** klappen Sie die Liste aller Seiten auf. Beheben Sie ihn an der gemeinsamen Stelle, ist er überall weg. Finden Schnellprüfung und Genaue Prüfung denselben Fehler an derselben Stelle, zählt er ebenfalls nur einmal. Die Karte trägt dann den Zusatz „auch Genaue Prüfung“. Zu jedem Eintrag sehen Sie:
 
 - **was** nicht stimmt (zum Beispiel „Bild ohne Alternativtext“),
 - einen **Vorschlag**, wie Sie es beheben,

@@ -50,10 +50,13 @@ if (!$all) {
     return;
 }
 
-$bySource = BitvFindings::filter($all, $source);
+$browserAll = BitvFindings::cards($clang, true); // Genaue Prüfung vollständig, auch was die Schnellprüfung schon meldet
+$both = array_sum(array_column($all, 'both'));
+$pool = 'browser' === $source ? $browserAll : $all;
+$bySource = BitvFindings::filter($pool, $source);
 $cnt = BitvFindings::counts($bySource);
-$cntAll = BitvFindings::counts($all);
-$cards = BitvFindings::filter($all, $source, $sev, $step, $onlyNew, $sort);
+$cntAll = ['server' => BitvFindings::counts($all)['server'], 'browser' => BitvFindings::counts($browserAll)['browser']];
+$cards = BitvFindings::filter($pool, $source, $sev, $step, $onlyNew, $sort);
 $sevLabel = ['error' => 'Fehler', 'warning' => 'Hinweis', 'info' => 'Info'];
 $srcLabel = ['server' => 'Schnellprüfung', 'browser' => 'Genaue Prüfung'];
 $total = array_sum(array_column($cards, 'count'));
@@ -100,6 +103,10 @@ $total = array_sum(array_column($cards, 'count'));
 
     <?php if (!$cards): ?>
         <div class="ui-empty"><p class="ui-empty-title">Nichts für diese Auswahl</p><p><a href="<?= $e(BitvTools::url('bitv_test/website/findings')) ?>">Alle Befunde anzeigen</a></p></div>
+    <?php endif; ?>
+
+    <?php if ('all' === $source && $both > 0): ?>
+    <p class="ui-fine"><?= 1 === $both ? '1 Befund haben beide Prüfungen gefunden. Er zählt' : $both . ' Befunde haben beide Prüfungen gefunden. Sie zählen' ?> hier nur einmal.</p>
     <?php endif; ?>
 
     <div class="ui-list" id="ui-list">

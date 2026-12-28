@@ -45,7 +45,7 @@ Dann prüfen Sie **jede Sprache für sich**. Oben rechts auf jeder Seite des BIT
 ## Was Sie dafür brauchen
 
 - Ein Benutzerkonto im REDAXO-Backend mit dem Recht für den BITV-Test. Fehlt ein Menüpunkt, fragen Sie Ihre Administratorin oder Ihren Administrator.
-- Für Schritt 3 (Genaue Prüfung) muss das Prüfwerkzeug **Sa11y** eingerichtet sein. Das erledigt die Administration einmalig. Die Anleitung dafür steht unter **Info → Anleitung**.
+- Für Schritt 3 (Genaue Prüfung) müssen Sie nichts einrichten: Das Prüfwerkzeug **axe-core** ist enthalten und eingeschaltet. Das Werkzeug **Sa11y** können Sie zusätzlich nutzen, es ist aber keine Voraussetzung. Mehr dazu steht unter **Info → Anleitung**.
 
 ## Fangen Sie hier an
 

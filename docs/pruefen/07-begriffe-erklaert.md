@@ -43,10 +43,13 @@ Ein Befund, bei dem Sie selbst hinschauen und entscheiden müssen.
 Die automatische Prüfung der ganzen Website durch den Server. Schnell, sieht aber nur den Seitentext.
 
 **Genaue Prüfung**
-Die Prüfung im Browser mit dem Werkzeug **Sa11y**. Sie erkennt zusätzlich Kontraste und mehr.
+Die Prüfung im Browser mit dem mitgelieferten Werkzeug **axe-core**, auf Wunsch zusätzlich mit **Sa11y**. Sie erkennt auch Kontraste und mehr.
+
+**axe-core**
+Das Prüfwerkzeug der Genauen Prüfung. Es ist im BITV-Test enthalten.
 
 **Sa11y**
-Ein Prüfwerkzeug, das Barrierefreiheitsprobleme direkt auf der Seite anzeigt. Sprich: „Sälli“.
+Ein weiteres Prüfwerkzeug, das Barrierefreiheitsprobleme direkt auf der Seite anzeigt. Es ist freiwillig. Sprich: „Sälli“.
 
 **Erfüllungsgrad (Prozentzahl)**
 Zeigt, wie weit Sie mit der Prüfung sind. Er ist keine Aussage, ob die Website den Vorgaben entspricht.

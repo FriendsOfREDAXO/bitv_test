@@ -259,5 +259,41 @@ if (\FriendsOfRedaxo\BitvTest\BitvScanner::fingerprint('https://x.de/de/a/', 'im
     echo "FEHLER  Fingerabdruck mit wechselnden IDs\n";
 }
 
+// Doppelte Befunde: Schnellprüfung und Genaue Prüfung melden dasselbe Element
+require_once __DIR__ . '/../lib/BitvDedupe.php';
+$b = static fn (string $test, string $snippet, string $severity = 'error', string $url = '/a/'): array => ['url' => $url, 'test' => $test, 'severity' => $severity, 'snippet' => $snippet];
+$s = static fn (string $rule, string $snippet, string $severity = 'error', string $url = '/a/'): array => ['url' => $url, 'rule' => $rule, 'severity' => $severity, 'snippet' => $snippet];
+$img = '<img src="/a.jpg" width="10">';
+foreach ([
+    // Name => [Browser, Server, so viele Browser-Befunde bleiben, so viele Server-Befunde sind doppelt]
+    'gleiches Bild zählt einmal' => [[$b('axe:image-alt', $img)], [$s('img-alt-missing', $img)], 0, 1],
+    'andere Seite bleibt' => [[$b('axe:image-alt', $img, 'error', '/b/')], [$s('img-alt-missing', $img)], 1, 0],
+    'anderes Element bleibt' => [[$b('axe:image-alt', '<img src="/b.jpg">')], [$s('img-alt-missing', $img)], 1, 0],
+    'andere Regel bleibt' => [[$b('axe:color-contrast', $img)], [$s('img-alt-missing', $img)], 1, 0],
+    'zwei gleiche Bilder, Server kennt eins' => [[$b('axe:image-alt', $img), $b('axe:image-alt', $img)], [$s('img-alt-missing', $img)], 1, 1],
+    'axe und Sa11y zum selben Bild' => [[$b('axe:image-alt', $img), $b('MISSING_ALT', $img)], [$s('img-alt-missing', $img)], 0, 1],
+    'Fehler verschwindet nicht hinter Hinweis' => [[$b('axe:video-caption', '<video src="a.mp4"></video>')], [$s('video-no-captions', '<video src="a.mp4"></video>', 'warning')], 1, 0],
+    'Schreibweise von PHP und Browser' => [[$b('axe:frame-title', '<iframe allowfullscreen="" src="/ö?a=1&amp;b=2"></iframe>')], [$s('iframe-no-title', "<iframe src='/%C3%B6?a=1&amp;b=2' allowfullscreen></iframe>")], 0, 1],
+    'Regel je Seite ohne Element' => [[$b('axe:page-has-heading-one', '<html lang="de">', 'warning')], [$s('h1-missing', '', 'warning')], 0, 1],
+    'abgeschnittenes Tag bleibt' => [[$b('axe:image-alt', '<img src="/a')], [$s('img-alt-missing', '<img src="/a')], 1, 0],
+] as $name => [$browser, $server, $rest, $same]) {
+    ++$count;
+    $r = \FriendsOfRedaxo\BitvTest\BitvDedupe::split($browser, $server);
+    if (count($r['rest']) === $rest && count($r['same']) === $same) {
+        echo "ok      Doppelte Befunde: $name\n";
+    } else {
+        ++$fail;
+        echo "FEHLER  Doppelte Befunde: $name (" . count($r['rest']) . ' bleiben, ' . count($r['same']) . " doppelt)\n";
+    }
+}
+++$count;
+$unknown = array_diff(array_merge(...array_values((new ReflectionClassConstant(\FriendsOfRedaxo\BitvTest\BitvDedupe::class, 'SAME'))->getValue())), array_keys(BitvRules::RULES));
+if ($unknown) {
+    ++$fail;
+    echo 'FEHLER  Doppelte Befunde: unbekannte Regeln ' . implode(', ', $unknown) . "\n";
+} else {
+    echo "ok      Doppelte Befunde: alle zugeordneten Regeln gibt es\n";
+}
+
 echo "\n$count Tests, $fail fehlgeschlagen\n";
 exit($fail ? 1 : 0);

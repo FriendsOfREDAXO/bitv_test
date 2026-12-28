@@ -16,13 +16,34 @@ final class BitvFindings
 
     /**
      * Alle Befunde des letzten Gesamtlaufs und der Genauen Prüfung als Karten, für eine Sprache (ohne Angabe: BitvService::clang()).
+     * Was beide Prüfungen am selben Element finden, steht nur einmal da: beim Befund der Schnellprüfung, mit der Zahl „both“.
      *
-     * @return list<array{key:string,source:string,severity:string,title:string,hint:string,step:?string,count:int,pages:int,new:int,items:list<array<string,mixed>>}>
+     * @param bool $browserOnly nur die Genaue Prüfung, vollständig (auch was die Schnellprüfung schon meldet)
+     * @return list<array{key:string,source:string,severity:string,title:string,hint:string,step:?string,count:int,pages:int,new:int,both:int,items:list<array<string,mixed>>}>
      */
-    public static function cards(?int $clang = null): array
+    public static function cards(?int $clang = null, bool $browserOnly = false): array
     {
         $clang ??= BitvService::clang();
-        return array_merge(self::serverCards($clang), self::browserCards($clang));
+        $rows = 0 === BitvBrowser::summary($clang)['pages'] ? [] : BitvBrowser::findingRows('', '', 2000, $clang);
+        if ($browserOnly) {
+            return self::browserCards($rows);
+        }
+        $cards = self::serverCards($clang);
+        $last = $rows ? BitvService::lastScanId($clang) : null;
+        if ($last) {
+            // Auch wiederkehrende Befunde (Kopf, Fuß) abgleichen: Sie stehen je Seite in der Tabelle, die Karte zeigt sie einmal
+            $server = rex_sql::factory()->getArray('SELECT id, recurring_of, url, rule, severity, snippet FROM ' . rex::getTable('bitv_test_findings') . " WHERE scan_id = :s AND severity IN ('error', 'warning') ORDER BY id", ['s' => $last]);
+            ['rest' => $rows, 'same' => $same] = BitvDedupe::split($rows, $server);
+            $both = [];
+            foreach ($same as $pos) {
+                $both['server:' . $server[$pos]['rule']][(int) ($server[$pos]['recurring_of'] ?? 0) ?: (int) $server[$pos]['id']] = true;
+            }
+            foreach ($cards as &$card) {
+                $card['both'] = count($both[$card['key']] ?? []);
+            }
+            unset($card);
+        }
+        return array_merge($cards, self::browserCards($rows));
     }
 
     /** @return list<array<string,mixed>> */
@@ -78,20 +99,20 @@ final class BitvFindings
             }
             $cards[] = [
                 'key' => 'server:' . $rule, 'source' => 'server', 'severity' => (string) $items[0]['severity'], 'title' => $title, 'hint' => $hint,
-                'step' => $items[0]['step_number'] ? (string) $items[0]['step_number'] : null, 'count' => count($items), 'pages' => count(array_filter(array_keys($pages))), 'new' => $new, 'items' => $out,
+                'step' => $items[0]['step_number'] ? (string) $items[0]['step_number'] : null, 'count' => count($items), 'pages' => count(array_filter(array_keys($pages))), 'new' => $new, 'both' => 0, 'items' => $out,
             ];
         }
         return $cards;
     }
 
-    /** @return list<array<string,mixed>> */
-    private static function browserCards(int $clang): array
+    /**
+     * @param list<array<string,mixed>> $rows aus BitvBrowser::findingRows()
+     * @return list<array<string,mixed>>
+     */
+    private static function browserCards(array $rows): array
     {
-        if (0 === BitvBrowser::summary($clang)['pages']) {
-            return [];
-        }
         $groups = [];
-        foreach (BitvBrowser::findingRows('', '', 2000, $clang) as $r) {
+        foreach ($rows as $r) {
             $groups[$r['severity'] . '|' . $r['title']][] = $r;
         }
         $cards = [];
@@ -104,7 +125,7 @@ final class BitvFindings
             }));
             $cards[] = [
                 'key' => 'browser:' . md5($key), 'source' => 'browser', 'severity' => $severity, 'title' => $title, 'hint' => '', 'step' => $items[0]['step'] ?: null,
-                'count' => count($items), 'pages' => count(array_unique(array_column($items, 'url'))), 'new' => 0,
+                'count' => count($items), 'pages' => count(array_unique(array_column($items, 'url'))), 'new' => 0, 'both' => 0,
                 'items' => array_map(static fn (array $r): array => ['url' => (string) $r['url'], 'article_id' => null, 'selector' => (string) $r['selector'], 'snippet' => (string) $r['snippet'], 'message' => (string) $r['message'], 'is_new' => false, 'also' => [], 'clang' => $r['clang']], $items),
             ];
         }
@@ -177,6 +198,9 @@ final class BitvFindings
                     : '<span class="ui-chip">Prüfschritt ' . $e($c['step']) . '</span>';
             }
             $o .= '<span class="ui-chip">' . $e($srcLabel[$c['source']] ?? $c['source']) . '</span>';
+            if (($c['both'] ?? 0) > 0) {
+                $o .= '<span class="ui-chip" title="So viele dieser Befunde hat auch die Genaue Prüfung gefunden. Sie zählen nur einmal.">auch Genaue Prüfung' . ($c['both'] < $c['count'] ? ' (' . (int) $c['both'] . ')' : '') . '</span>';
+            }
             if ($c['new'] > 0) {
                 $o .= '<span class="ui-chip ui-chip--new">' . (int) $c['new'] . ' neu</span>';
             }

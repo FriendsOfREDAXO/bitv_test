@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 – 25.12.2026
+
+- **Doppelte Befunde behoben:** Finden Schnellprüfung und Genaue Prüfung denselben Fehler am selben Element, zählt er in Dashboard, Befunden, Sitemap und Artikel nur noch einmal. Die Karte unter „Befunde“ zeigt dann „auch Genaue Prüfung“. Mit dem Filter „Quelle: Genaue Prüfung“ sehen Sie weiterhin alle Ergebnisse aus dem Browser.
+- **Anleitung korrigiert:** Die Genaue Prüfung läuft mit dem mitgelieferten axe-core. Sa11y ist freiwillig und keine Voraussetzung.
+
 ## 1.0.0 – 16.12.2026
 
 Erste Veröffentlichung bei FriendsOfREDAXO, unter der MIT-Lizenz.

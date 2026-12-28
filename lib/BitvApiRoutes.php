@@ -422,6 +422,7 @@ final class BitvApiRoutes extends RoutePackage
             $rows = [];
             foreach ($langs as $l) {
                 foreach (BitvBrowser::findingRows(rex_get('severity', 'string', ''), rex_get('step', 'string', ''), 2000, $l) as $r) {
+                    unset($r['test']); // nur intern (Abgleich mit der Schnellprüfung)
                     if (null === $c && BitvService::isMultilingual()) {
                         $r['clang'] = $r['clang'] ?? $l;
                         $r['clang_code'] = (string) rex_clang::get((int) $r['clang'])?->getCode();
