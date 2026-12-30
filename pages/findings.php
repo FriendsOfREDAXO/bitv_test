@@ -5,23 +5,26 @@
  * Filter-Pillen mit Zahlen, Suche, Sortierung, je Karte Was/Wie schlimm/Wie viele/So beheben Sie es/Wo.
  */
 
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Http\Request;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvFindings;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
+$e = static fn (?string $s): string => escape((string) $s);
 $clang = BitvService::clang();
 $last = BitvService::lastScanId($clang);
 $bsum = BitvBrowser::summary();
 
-$source = rex_get('source', 'string', 'all');
+$source = Request::get('source', 'string', 'all');
 $source = in_array($source, ['all', 'server', 'browser'], true) ? $source : 'all';
-$sev = rex_get('severity', 'string', '');
+$sev = Request::get('severity', 'string', '');
 $sev = in_array($sev, ['error', 'warning', 'info'], true) ? $sev : '';
-$step = rex_get('step', 'string', '');
-$onlyNew = 1 === rex_get('new', 'int', 0);
-$sort = rex_get('sort', 'string', 'severity');
+$step = Request::get('step', 'string', '');
+$onlyNew = 1 === Request::get('new', 'int', 0);
+$sort = Request::get('sort', 'string', 'severity');
 $sort = in_array($sort, ['severity', 'count', 'step'], true) ? $sort : 'severity';
 
 $current = ['source' => $source, 'severity' => $sev, 'step' => $step, 'new' => $onlyNew ? 1 : '', 'sort' => $sort];
@@ -43,7 +46,7 @@ if (!$all) {
     <div class="ui-empty">
         <p class="ui-empty-title"><?= $last || $bsum['pages'] ? 'Keine Befunde' : 'Noch keine Prüfung gelaufen' ?></p>
         <p><?= $last || $bsum['pages'] ? 'Der letzte Lauf hat nichts gefunden. Das ist ein gutes Zeichen, ersetzt aber nicht die manuelle Prüfung.' : 'Starten Sie die erste Prüfung. Sie dauert je nach Größe der Website einige Minuten.' ?></p>
-        <p><a class="btn btn-primary" href="<?= $e($startUrl) ?>">Prüfung starten</a></p>
+        <p><a class="rex-button" data-variant="primary" href="<?= $e($startUrl) ?>">Prüfung starten</a></p>
     </div>
 </div>
     <?php
@@ -65,9 +68,9 @@ $total = array_sum(array_column($cards, 'count'));
     <?= BitvTools::langNotice('Die Befunde gehören zum Lauf dieser Sprache.') ?>
     <div class="ui-listbar">
         <div class="ui-bar-main">
-            <label class="ui-bar-search"><span class="sr-only">Befunde durchsuchen</span><input type="search" class="form-control" id="ui-q" placeholder="Suchen: Titel, Seite, Prüfschritt …" autocomplete="off"></label>
+            <label class="ui-bar-search"><span class="sr-only">Befunde durchsuchen</span><input type="search" class="rex-input" id="ui-q" placeholder="Suchen: Titel, Seite, Prüfschritt …" autocomplete="off"></label>
             <label class="ui-bar-field"><span>Schweregrad</span>
-                <select class="form-control" data-bitv-nav>
+                <select class="rex-input" data-bitv-nav>
                     <option value="<?= $e($url(['severity' => ''])) ?>"<?= '' === $sev ? ' selected' : '' ?>>Alle (<?= (int) $cnt['all'] ?>)</option>
                     <option value="<?= $e($url(['severity' => 'error'])) ?>"<?= 'error' === $sev ? ' selected' : '' ?>>Fehler (<?= (int) $cnt['error'] ?>)</option>
                     <option value="<?= $e($url(['severity' => 'warning'])) ?>"<?= 'warning' === $sev ? ' selected' : '' ?>>Hinweise (<?= (int) $cnt['warning'] ?>)</option>
@@ -76,7 +79,7 @@ $total = array_sum(array_column($cards, 'count'));
             </label>
             <?php if ($cntAll['server'] && $cntAll['browser']): ?>
             <label class="ui-bar-field"><span>Quelle</span>
-                <select class="form-control" data-bitv-nav>
+                <select class="rex-input" data-bitv-nav>
                     <option value="<?= $e($url(['source' => 'all'])) ?>"<?= 'all' === $source ? ' selected' : '' ?>>Alle</option>
                     <option value="<?= $e($url(['source' => 'server'])) ?>"<?= 'server' === $source ? ' selected' : '' ?>>Schnellprüfung (<?= (int) $cntAll['server'] ?>)</option>
                     <option value="<?= $e($url(['source' => 'browser'])) ?>"<?= 'browser' === $source ? ' selected' : '' ?>>Genaue Prüfung (<?= (int) $cntAll['browser'] ?>)</option>
@@ -84,7 +87,7 @@ $total = array_sum(array_column($cards, 'count'));
             </label>
             <?php endif; ?>
             <label class="ui-bar-field"><span>Sortierung</span>
-                <select class="form-control" data-bitv-nav>
+                <select class="rex-input" data-bitv-nav>
                     <option value="<?= $e($url(['sort' => 'severity'])) ?>"<?= 'severity' === $sort ? ' selected' : '' ?>>Schweregrad</option>
                     <option value="<?= $e($url(['sort' => 'count'])) ?>"<?= 'count' === $sort ? ' selected' : '' ?>>Häufigkeit</option>
                     <option value="<?= $e($url(['sort' => 'step'])) ?>"<?= 'step' === $sort ? ' selected' : '' ?>>Prüfschritt</option>
@@ -97,7 +100,7 @@ $total = array_sum(array_column($cards, 'count'));
         <div class="ui-bar-end">
             <span class="ui-bar-count" id="ui-count" role="status" aria-live="polite"><?= count($cards) ?> Gruppen · <?= $total ?> Befunde<?= '' !== $step ? ' · Prüfschritt ' . $e($step) . ' (<a href="' . $e($url(['step' => ''])) . '">Filter aufheben</a>)' : '' ?></span>
             <?php if ('' !== ($stamp = BitvTools::lastScanStamp($clang))): ?><span class="ui-bar-meta"><?= $e($stamp) ?></span><?php endif; ?>
-            <button type="button" class="btn btn-default" id="ui-toggle" aria-pressed="false">Alle aufklappen</button>
+            <button type="button" class="rex-button" id="ui-toggle" aria-pressed="false">Alle aufklappen</button>
         </div>
     </div>
 
@@ -113,7 +116,7 @@ $total = array_sum(array_column($cards, 'count'));
     <?= BitvFindings::renderCards($cards, static fn (string $st): string => $url(['step' => $st])) ?>
     </div>
 </div>
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var q = document.getElementById('ui-q'), list = document.getElementById('ui-list'), count = document.getElementById('ui-count'), toggle = document.getElementById('ui-toggle');
     if (!list) { return; }

@@ -2,6 +2,15 @@
 
 /** BITV-Test: Prüflauf – ganze Website oder einzelne Seiten prüfen (Befunde: eigener Reiter). */
 
+use Redaxo\Core\Form\Widget\ArticleListInput;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Translation\I18n;
+use Redaxo\Core\View\Message;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvFindings;
 use FriendsOfRedaxo\BitvTest\BitvReport;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
@@ -9,73 +18,73 @@ use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvSettings;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
-$csrf = rex_csrf_token::factory('bitv_test_scan');
-$canScan = rex::getUser()?->isAdmin() || rex::getUser()?->hasPerm('bitv_test[frontend]');
+$e = static fn (?string $s): string => escape((string) $s);
+$csrf = CsrfToken::factory('bitv_test_scan');
+$canScan = Core::getUser()?->admin || Core::getUser()?->hasPerm('bitv_test[frontend]');
 $clang = BitvService::clang(); // Sprache dieses Laufs (Parameter clang, wird von Formular und Ajax-Aufrufen mitgeführt)
 $self = BitvTools::url('bitv_test/website/frontend', [], false);
 $single = null;
 
 // Schrittweiser Lauf für die Fortschrittsanzeige: jede Anfrage dauert nur wenige Sekunden (Server-Zeitlimit)
-if ($canScan && 'POST' === rex_request::server('REQUEST_METHOD', 'string') && '' !== rex_post('bitv_scan_ajax', 'string', '')) {
-    rex_response::cleanOutputBuffers();
+if ($canScan && 'POST' === Request::server('REQUEST_METHOD', 'string') && '' !== Request::post('bitv_scan_ajax', 'string', '')) {
+    Response::cleanOutputBuffers();
     header('Content-Type: application/json; charset=utf-8');
     if (!$csrf->isValid()) {
         http_response_code(403);
         echo json_encode(['error' => 'csrf']);
         exit;
     }
-    if ('begin' === rex_post('bitv_scan_ajax', 'string')) {
+    if ('begin' === Request::post('bitv_scan_ajax', 'string')) {
         $id = BitvScanner::beginRun('manuell', $clang);
         echo json_encode(['scan' => $id] + BitvService::withClang($clang, static fn (): array => BitvScanner::stepRun($id, 1)));
-    } elseif ('cancel' === rex_post('bitv_scan_ajax', 'string')) {
-        if (BitvScanner::runAllowed(rex_post('scan', 'int', 0))) {
-            BitvScanner::cancelRun(rex_post('scan', 'int', 0));
+    } elseif ('cancel' === Request::post('bitv_scan_ajax', 'string')) {
+        if (BitvScanner::runAllowed(Request::post('scan', 'int', 0))) {
+            BitvScanner::cancelRun(Request::post('scan', 'int', 0));
         }
         echo json_encode(['ok' => true]);
     } else {
-        echo json_encode(BitvScanner::runAllowed(rex_post('scan', 'int', 0)) ? BitvService::withClang($clang, static fn (): array => BitvScanner::stepRun(rex_post('scan', 'int', 0), 10)) : ['done' => 0, 'total' => 0, 'findings' => 0, 'finished' => true]);
+        echo json_encode(BitvScanner::runAllowed(Request::post('scan', 'int', 0)) ? BitvService::withClang($clang, static fn (): array => BitvScanner::stepRun(Request::post('scan', 'int', 0), 10)) : ['done' => 0, 'total' => 0, 'findings' => 0, 'finished' => true]);
     }
     exit;
 }
 
-if ($canScan && 'POST' === rex_request::server('REQUEST_METHOD', 'string') && '' !== rex_post('bitv_scan', 'string', '')) {
+if ($canScan && 'POST' === Request::server('REQUEST_METHOD', 'string') && '' !== Request::post('bitv_scan', 'string', '')) {
     if (!$csrf->isValid()) {
-        echo rex_view::error(rex_i18n::msg('csrf_token_invalid'));
-    } elseif ('single' === rex_post('bitv_scan', 'string')) {
-        $res = BitvScanner::runSelected(array_filter(explode(',', rex_post('bitv_articles', 'string', ''))), $clang);
+        echo Message::error(I18n::msg('csrf_token_invalid'));
+    } elseif ('single' === Request::post('bitv_scan', 'string')) {
+        $res = BitvScanner::runSelected(array_filter(explode(',', Request::post('bitv_articles', 'string', ''))), $clang);
         if (is_int($res)) {
             $single = $res;
         } else {
-            echo rex_view::warning($e($res));
+            echo Message::warning($e($res));
         }
     } else {
         $id = BitvScanner::run('manuell', 100, $clang);
-        $row = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $id])[0] ?? [];
-        echo rex_view::success('Prüflauf beendet: ' . (int) ($row['urls_done'] ?? 0) . ' Seiten, ' . (int) ($row['findings_total'] ?? 0) . ' Befunde (' . (int) ($row['findings_new'] ?? 0) . ' neu). ' . $e((string) ($row['note'] ?? '')));
+        $row = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $id])[0] ?? [];
+        echo Message::success('Prüflauf beendet: ' . (int) ($row['urls_done'] ?? 0) . ' Seiten, ' . (int) ($row['findings_total'] ?? 0) . ' Befunde (' . (int) ($row['findings_new'] ?? 0) . ' neu). ' . $e((string) ($row['note'] ?? '')));
     }
 }
 
 $lastId = BitvService::lastScanId($clang);
-$last = null === $lastId ? null : (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $lastId])[0] ?? null);
+$last = null === $lastId ? null : (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $lastId])[0] ?? null);
 $urls = BitvScanner::collectUrls($clang);
 $max = (int) BitvSettings::get('max_urls');
 $checkedUrls = [];
-foreach (rex_sql::factory()->getArray('SELECT DISTINCT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE clang_id = :c', ['c' => $clang]) as $r) {
+foreach (Sql::factory()->getArray('SELECT DISTINCT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE clang_id = :c', ['c' => $clang]) as $r) {
     $checkedUrls[(string) $r['url']] = true;
 }
 $coverage = count(array_filter($urls, static fn (array $u): bool => isset($checkedUrls[(string) ($u['url'] ?? '')])));
 
 $singleHtml = '';
 if (null !== $single) {
-    $row = rex_sql::factory()->getArray('SELECT s.*, (SELECT url FROM ' . rex::getTable('bitv_test_findings') . ' f WHERE f.scan_id = s.id LIMIT 1) first_url FROM ' . rex::getTable('bitv_test_scans') . ' s WHERE id = :i', ['i' => $single])[0] ?? [];
+    $row = Sql::factory()->getArray('SELECT s.*, (SELECT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' f WHERE f.scan_id = s.id LIMIT 1) first_url FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' s WHERE id = :i', ['i' => $single])[0] ?? [];
     $cardsSingle = BitvFindings::cardsForScan($single);
     $g = ['rows' => array_sum(array_column($cardsSingle, 'count'))];
     $path = '' !== (string) ($row['first_url'] ?? '') ? (string) parse_url((string) $row['first_url'], PHP_URL_PATH) : '';
     $singleHtml = '<section class="ui-run ui-run--wide ui-run--result" id="ui-single-result" aria-labelledby="ui-single-h">'
         . '<header class="ui-run-head"><h3 id="ui-single-h">Ergebnis der Einzelprüfung</h3><span class="ui-chip ' . ($g['rows'] ? 'ui-chip--warning' : 'ui-chip--ok') . '">' . (int) $g['rows'] . ' Befund' . (1 === $g['rows'] ? '' : 'e') . '</span>' . ('' !== $path ? '<span class="ui-muted">' . $e($path) . '</span>' : '') . '</header>'
         . ($cardsSingle ? '<div class="ui-list">' . BitvFindings::renderCards($cardsSingle) . '</div>' : '<p class="ui-run-sub">Keine Befunde auf dieser Seite. Das heißt nicht, dass sie barrierefrei ist: Kontraste, Tastaturbedienung und Verständlichkeit prüft die automatische Prüfung nicht.</p>')
-        . '</section><script>document.getElementById("ui-single-result").scrollIntoView({block:"nearest",behavior:"smooth"});</script>';
+        . '</section><script nonce="' . Response::getNonce() . '">document.getElementById("ui-single-result").scrollIntoView({block:"nearest",behavior:"smooth"});</script>';
 }
 ?>
 <div class="bitv-ui">
@@ -96,13 +105,13 @@ if (null !== $single) {
             <?php if ($canScan): ?>
                 <form action="<?= $e($self) ?>" method="post" class="ui-run-actions">
                     <?= BitvTools::clangField() ?><?= $csrf->getHiddenField() ?>
-                    <button class="btn btn-send" type="submit" name="bitv_scan" value="start"><i class="rex-icon fa-play"></i> <span id="bitv-scan-label">Prüflauf starten</span></button>
-                    <a class="btn btn-default" id="bitv-scan-result" href="<?= $e(BitvTools::url('bitv_test/website/findings', [], false)) ?>" hidden>Befunde ansehen</a>
-                    <button class="btn btn-default" type="button" id="bitv-scan-stop" hidden>Abbrechen</button>
+                    <button class="rex-button" data-variant="primary" type="submit" name="bitv_scan" value="start"><i class="rex-icon fa-solid fa-play"></i> <span id="bitv-scan-label">Prüflauf starten</span></button>
+                    <a class="rex-button" id="bitv-scan-result" href="<?= $e(BitvTools::url('bitv_test/website/findings', [], false)) ?>" hidden>Befunde ansehen</a>
+                    <button class="rex-button" type="button" id="bitv-scan-stop" hidden>Abbrechen</button>
                 </form>
                 <div class="ui-progress-box" id="bitv-scan-progress" hidden>
-                    <span class="ui-bar"><span class="ui-bar-fill" id="bitv-scan-bar" style="width:0"></span></span>
-                    <p class="ui-run-status"><i class="rex-icon fa-spinner fa-spin" id="bitv-scan-spin" aria-hidden="true"></i> <span id="bitv-scan-out" aria-live="polite"></span></p>
+                    <span class="ui-bar"><span class="ui-bar-fill bitv-w0" id="bitv-scan-bar"></span></span>
+                    <p class="ui-run-status"><i class="rex-icon fa-solid fa-spinner fa-spin" id="bitv-scan-spin" aria-hidden="true"></i> <span id="bitv-scan-out" aria-live="polite"></span></p>
                 </div>
             <?php endif; ?>
             <details class="ui-help">
@@ -110,7 +119,7 @@ if (null !== $single) {
                 <ul>
                     <li>Die Seiten werden in kleinen Schritten geprüft, Sie sehen den Fortschritt.</li>
                     <li>Lassen Sie das Fenster geöffnet, bis der Lauf fertig ist.</li>
-                    <li>Größere Läufe übernimmt der Cronjob (Einstellungen → Automatik).</li>
+                    <li>Größere Läufe übernimmt die automatische Prüfung (Einstellungen → Automatik, braucht einen Systemcron).</li>
                     <?php if ($last && '' !== (string) $last['note']): ?><li>Letzter Lauf: <?= $e($last['note']) ?></li><?php endif; ?>
                 </ul>
             </details>
@@ -128,10 +137,10 @@ if (null !== $single) {
         <?php endif; ?>
         <form action="<?= $e($self) ?>" method="post">
             <?= BitvTools::clangField() ?><?= $csrf->getHiddenField() ?>
-            <label class="ui-run-label">Seiten auswählen <span class="ui-fine-inline">(Linkmap, mehrere möglich)</span></label>
-            <?= rex_var_linklist::getWidget('bitv1', 'bitv_articles', rex_post('bitv_articles', 'string', '')) ?>
+            <label class="ui-run-label" for="bitv-articles-list">Seiten auswählen <span class="ui-fine-inline">(Linkmap, mehrere möglich)</span></label>
+            <?= new ArticleListInput('bitv_articles', 'bitv-articles-list', array_values(array_filter(array_map('intval', explode(',', Request::post('bitv_articles', 'string', ''))))))->render() ?>
             <p class="ui-field-help">Seite hinzufügen: Symbol mit dem Seitenbaum rechts neben der Liste. Entfernen: Seite markieren und das Löschen-Symbol anklicken. Die Reihenfolge lässt sich mit den Pfeilen ändern.</p>
-            <p class="ui-run-actions"><button class="btn btn-send" type="submit" name="bitv_scan" value="single"><i class="rex-icon fa-search"></i> Seiten prüfen</button></p>
+            <p class="ui-run-actions"><button class="rex-button" data-variant="primary" type="submit" name="bitv_scan" value="single"><i class="rex-icon fa-solid fa-magnifying-glass"></i> Seiten prüfen</button></p>
         </form>
     </section>
     <?php endif; ?>
@@ -148,7 +157,7 @@ if (null !== $single) {
             </li>
         <?php endforeach; ?>
         </ul>
-        <p><a class="btn btn-default" href="<?= $e(BitvTools::url('bitv_test/website/findings', ['source' => 'browser'], false)) ?>">Alle Befunde ansehen</a></p>
+        <p><a class="rex-button" href="<?= $e(BitvTools::url('bitv_test/website/findings', ['source' => 'browser'], false)) ?>">Alle Befunde ansehen</a></p>
     </section>
     <?php endif; ?>
     </div>
@@ -156,7 +165,7 @@ if (null !== $single) {
     <?= $singleHtml ?>
     <?php endif; ?>
 </div>
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var btn = document.querySelector('button[name="bitv_scan"][value="start"]'); if (!btn) { return; }
     var form = btn.closest('form'), box = document.getElementById('bitv-scan-progress'), bar = document.getElementById('bitv-scan-bar'), out = document.getElementById('bitv-scan-out'), spin = document.getElementById('bitv-scan-spin');
@@ -204,6 +213,6 @@ if (null !== $single) {
 </script>
 <?php
 if (!$last) {
-    echo rex_view::info('Es gibt noch keinen Lauf über die ganze Website. Starten Sie oben die erste Prüfung.');
+    echo Message::info('Es gibt noch keinen Lauf über die ganze Website. Starten Sie oben die erste Prüfung.');
     return;
 }

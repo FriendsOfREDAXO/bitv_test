@@ -2,22 +2,26 @@
 
 /** BITV-Test: Chronik – was ist wann passiert (Läufe, Einzelprüfungen, Seitenänderungen, Bewertungen), mit Wochendiagrammen. */
 
+use Redaxo\Core\Filesystem\Url;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Http\Request;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvCharts;
 use FriendsOfRedaxo\BitvTest\BitvEvents;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
+$e = static fn (?string $s): string => escape((string) $s);
 $clang = BitvService::clang(); // Chronik der gewählten Sprache
 BitvEvents::backfill(); // beim ersten Öffnen die vorhandenen Läufe und Bewertungen nachtragen
 
 $periods = ['7' => 'Letzte 7 Tage', '30' => 'Letzte 30 Tage', '90' => 'Letzte 90 Tage', 'all' => 'Alles'];
-$type = rex_get('type', 'string', '');
+$type = Request::get('type', 'string', '');
 $type = isset(BitvEvents::TYPES[$type]) ? $type : '';
-$period = rex_get('period', 'string', '30');
+$period = Request::get('period', 'string', '30');
 $period = isset($periods[$period]) ? $period : '30';
-$q = trim(rex_get('q', 'string', ''));
-$pageNo = max(1, rex_get('p', 'int', 1));
+$q = trim(Request::get('q', 'string', ''));
+$pageNo = max(1, Request::get('p', 'int', 1));
 $maxEvents = 1000;
 
 $url = static fn (array $over = []): string => BitvTools::url('bitv_test/report/chronik', array_filter(array_merge(['type' => $type, 'period' => $period, 'q' => $q, 'p' => 1], $over), static fn ($v): bool => '' !== $v && '30' !== $v && 1 !== $v), false);
@@ -88,19 +92,19 @@ $text = static function (array $ev) use ($how, $e): string {
     <section class="ui-run ui-run--wide" aria-labelledby="ch-3"><header class="ui-run-head"><h3 id="ch-3">Aktivität</h3><span class="ui-chip">je Woche</span></header><?= $chartActivity ?></section>
 
     <h3 class="ui-h">Ereignisse</h3>
-    <form class="ui-listbar" method="get" action="index.php" role="search">
+    <form class="ui-listbar" method="get" action="<?= $e(Url::backendController()) ?>" role="search">
         <input type="hidden" name="page" value="bitv_test/report/chronik"><?= BitvTools::clangField() ?>
         <input type="hidden" name="type" value="<?= $e($type) ?>"><input type="hidden" name="period" value="<?= $e($period) ?>">
         <div class="ui-bar-main">
-            <label class="ui-bar-search"><span class="sr-only">Ereignisse suchen</span><input type="search" class="form-control" name="q" value="<?= $e($q) ?>" placeholder="Seite, Benutzer oder Text …" autocomplete="off"></label>
+            <label class="ui-bar-search"><span class="sr-only">Ereignisse suchen</span><input type="search" class="rex-input" name="q" value="<?= $e($q) ?>" placeholder="Seite, Benutzer oder Text …" autocomplete="off"></label>
             <label class="ui-bar-field"><span>Art</span>
-                <select class="form-control" data-bitv-nav>
+                <select class="rex-input" data-bitv-nav>
                     <option value="<?= $e($url(['type' => ''])) ?>"<?= '' === $type ? ' selected' : '' ?>>Alle</option>
                     <?php foreach (BitvEvents::TYPES as $k => $label): ?><option value="<?= $e($url(['type' => $k])) ?>"<?= $type === $k ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach; ?>
                 </select>
             </label>
             <label class="ui-bar-field"><span>Zeitraum</span>
-                <select class="form-control" data-bitv-nav>
+                <select class="rex-input" data-bitv-nav>
                     <?php foreach ($periods as $k => $label): $k = (string) $k; ?><option value="<?= $e($url(['period' => $k])) ?>"<?= $period === $k ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach; ?>
                 </select>
             </label>
@@ -132,12 +136,12 @@ $text = static function (array $ev) use ($how, $e): string {
                     <tbody>
                     <?php foreach ($wk['events'] as $ev):
                         $ts = (int) strtotime((string) $ev['occurred_at']);
-                        $art = $ev['article_id'] ? rex_article::get((int) $ev['article_id']) : null;
+                        $art = $ev['article_id'] ? Article::get((int) $ev['article_id']) : null;
                         $path = '' !== (string) $ev['url'] ? (string) parse_url((string) $ev['url'], PHP_URL_PATH) : ''; ?>
                         <tr>
                             <td class="ui-sm-date"><?= $e(date('d.m.', $ts)) ?> <?= $e(date('H:i', $ts)) ?></td>
                             <td><span class="ui-chip <?= $chip[$ev['type']] ?? '' ?>"><?= $e(BitvEvents::TYPES[$ev['type']] ?? $ev['type']) ?></span> <?= $text($ev) ?></td>
-                            <td><?php if ($art): ?><a href="<?= $e(BitvTools::editUrl((int) $ev['article_id'], (int) ($ev['clang_id'] ?? $clang) ?: $clang)) ?>"><?= $e($art->getName()) ?></a><?php elseif ('' !== $path): ?><span class="ui-sm-path"><?= $e($path) ?></span><?php else: ?><span class="ui-muted">–</span><?php endif; ?></td>
+                            <td><?php if ($art): ?><a href="<?= $e(BitvTools::editUrl((int) $ev['article_id'], (int) ($ev['clang_id'] ?? $clang) ?: $clang)) ?>"><?= $e($art->name) ?></a><?php elseif ('' !== $path): ?><span class="ui-sm-path"><?= $e($path) ?></span><?php else: ?><span class="ui-muted">–</span><?php endif; ?></td>
                             <td><?= '' !== (string) $ev['user_login'] ? $e((string) $ev['user_login']) : '<span class="ui-muted">–</span>' ?></td>
                         </tr>
                     <?php endforeach; ?>

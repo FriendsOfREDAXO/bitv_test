@@ -5,29 +5,39 @@
  * beschriftete Aktionen (die selteneren im Menü „Mehr“).
  */
 
+use Redaxo\Core\Filesystem\Url;
+use Redaxo\Core\View\Component\Section;
+use Redaxo\Core\View\Html;
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Core;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Translation\I18n;
+use Redaxo\Core\View\Message;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvReport;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvSitemap;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
-$csrf = rex_csrf_token::factory('bitv_test_sitemap');
-$canScan = rex::getUser()?->isAdmin() || rex::getUser()?->hasPerm('bitv_test[frontend]');
+$e = static fn (?string $s): string => escape((string) $s);
+$csrf = CsrfToken::factory('bitv_test_sitemap');
+$canScan = Core::getUser()?->admin || Core::getUser()?->hasPerm('bitv_test[frontend]');
 $single = null;
 $clang = BitvService::clang(); // Sprache der Sitemap (Parameter clang)
 
-if ($canScan && 'POST' === rex_request::server('REQUEST_METHOD', 'string') && ('' !== rex_post('bitv_ids', 'string', '') || '' !== rex_post('bitv_urls', 'string', ''))) {
+if ($canScan && 'POST' === Request::server('REQUEST_METHOD', 'string') && ('' !== Request::post('bitv_ids', 'string', '') || '' !== Request::post('bitv_urls', 'string', ''))) {
     if (!$csrf->isValid()) {
-        echo rex_view::error(rex_i18n::msg('csrf_token_invalid'));
+        echo Message::error(I18n::msg('csrf_token_invalid'));
     } else {
-        $res = '' !== rex_post('bitv_urls', 'string', '')
-            ? BitvScanner::runUrls(preg_split('~\s+~', trim(rex_post('bitv_urls', 'string'))) ?: [], $clang)
-            : BitvScanner::runSelected(array_filter(explode(',', rex_post('bitv_ids', 'string'))), $clang);
+        $res = '' !== Request::post('bitv_urls', 'string', '')
+            ? BitvScanner::runUrls(preg_split('~\s+~', trim(Request::post('bitv_urls', 'string'))) ?: [], $clang)
+            : BitvScanner::runSelected(array_filter(explode(',', Request::post('bitv_ids', 'string'))), $clang);
         if (is_int($res)) {
             $single = $res;
         } else {
-            echo rex_view::warning($e($res));
+            echo Message::warning($e($res));
         }
     }
 }
@@ -40,13 +50,13 @@ foreach ($rows as $r) {
 $active = $count['bad'] + $count['warn'] + $count['ok'] + $count['none'];
 
 // Aufruf aus dem Artikel-Editor: nur diese eine Seite zeigen
-$only = rex_get('article_id', 'int', 0);
-$filter = rex_get('f', 'string', 'active');
+$only = Request::get('article_id', 'int', 0);
+$filter = Request::get('f', 'string', 'active');
 $filter = in_array($filter, ['active', 'all', 'bad', 'warn', 'ok', 'none', 'excluded', 'offline'], true) ? $filter : 'active';
-$q = trim(rex_get('q', 'string', ''));
-$sortBy = 'tree' === rex_get('s', 'string', 'state') ? 'tree' : 'state';
+$q = trim(Request::get('q', 'string', ''));
+$sortBy = 'tree' === Request::get('s', 'string', 'state') ? 'tree' : 'state';
 $perPage = 50;
-$pageNo = max(1, rex_get('p', 'int', 1));
+$pageNo = max(1, Request::get('p', 'int', 1));
 
 if ($only) {
     $list = array_values(array_filter($rows, static fn (array $r): bool => !$r['dynamic'] && (int) $r['id'] === $only));
@@ -80,11 +90,11 @@ $pill = static function (string $label, int $n, string $key, string $class = '')
 
 if (null !== $single) {
     $g = BitvReport::groups($single, '', '', 'm');
-    $body = $g['rows'] ? $g['html'] : '<p class="bitv-ok"><i class="rex-icon fa-check-circle" aria-hidden="true"></i> Keine Befunde auf den gewählten Seiten. Das heißt nicht, dass sie barrierefrei sind: Kontraste, Tastaturbedienung und Verständlichkeit prüfen Sie von Hand.</p>';
-    $fragment = new rex_fragment();
-    $fragment->setVar('title', 'Ergebnis <small>' . $g['rows'] . ' Befund' . (1 === $g['rows'] ? '' : 'e') . '</small>', false);
-    $fragment->setVar('body', '<div class="bitv-groups">' . $body . '</div>', false);
-    echo $fragment->parse('core/page/section.php');
+    $body = $g['rows'] ? $g['html'] : '<p class="bitv-ok"><i class="rex-icon fa-solid fa-circle-check" aria-hidden="true"></i> Keine Befunde auf den gewählten Seiten. Das heißt nicht, dass sie barrierefrei sind: Kontraste, Tastaturbedienung und Verständlichkeit prüfen Sie von Hand.</p>';
+    echo new Section(
+        Html::raw('Ergebnis <small>' . $g['rows'] . ' Befund' . (1 === $g['rows'] ? '' : 'e') . '</small>'),
+        Html::raw('<div class="bitv-groups">' . $body . '</div>'),
+    )->render();
 }
 ?>
 <div class="bitv-ui">
@@ -92,24 +102,24 @@ if (null !== $single) {
     <?php if ($only): ?>
         <header class="ui-head">
             <p class="ui-hint">Nur diese Seite.</p>
-            <div class="ui-actions"><a class="btn btn-default" href="<?= $e(BitvTools::url('bitv_test/website/sitemap')) ?>">Alle Seiten anzeigen</a></div>
+            <div class="ui-actions"><a class="rex-button" href="<?= $e(BitvTools::url('bitv_test/website/sitemap')) ?>">Alle Seiten anzeigen</a></div>
         </header>
     <?php else: ?>
         <?php $states = ['active' => ['Aktive Seiten', $active], 'bad' => ['Fehler', $count['bad']], 'warn' => ['Hinweise', $count['warn']], 'none' => ['Nicht geprüft', $count['none']], 'ok' => ['Ohne Befund', $count['ok']], 'excluded' => ['Ausgeschlossen', $count['excluded']], 'offline' => ['Offline', $count['offline']], 'all' => ['Alle', count($rows)]]; ?>
-        <form class="ui-listbar" method="get" action="index.php" role="search">
+        <form class="ui-listbar" method="get" action="<?= $e(Url::backendController()) ?>" role="search">
             <input type="hidden" name="page" value="bitv_test/website/sitemap"><?= BitvTools::clangField() ?>
             <input type="hidden" name="f" value="<?= $e($filter) ?>">
             <input type="hidden" name="s" value="<?= $e($sortBy) ?>">
             <div class="ui-bar-main">
-                <label class="ui-bar-search"><span class="sr-only">Seite suchen</span><input type="search" class="form-control" name="q" value="<?= $e($q) ?>" placeholder="Seite suchen …" autocomplete="off"></label>
+                <label class="ui-bar-search"><span class="sr-only">Seite suchen</span><input type="search" class="rex-input" name="q" value="<?= $e($q) ?>" placeholder="Seite suchen …" autocomplete="off"></label>
                 <label class="ui-bar-field"><span>Stand</span>
-                    <select class="form-control" data-bitv-nav>
+                    <select class="rex-input" data-bitv-nav>
                         <?php foreach ($states as $k => [$label, $n]): ?><option value="<?= $e($url(['f' => $k, 'p' => 1])) ?>"<?= $filter === $k ? ' selected' : '' ?>><?= $e($label) ?> (<?= (int) $n ?>)</option><?php endforeach; ?>
                     </select>
                 </label>
                 <div class="ui-bar-view" role="group" aria-label="Ansicht">
-                    <a class="btn btn-default<?= 'state' === $sortBy ? ' active' : '' ?>" href="<?= $e($url(['s' => 'state', 'p' => 1])) ?>"<?= 'state' === $sortBy ? ' aria-current="true"' : '' ?>>Nach Stand</a>
-                    <a class="btn btn-default<?= 'tree' === $sortBy ? ' active' : '' ?>" href="<?= $e($url(['s' => 'tree', 'p' => 1])) ?>"<?= 'tree' === $sortBy ? ' aria-current="true"' : '' ?>>Seitenbaum</a>
+                    <a class="rex-button" href="<?= $e($url(['s' => 'state', 'p' => 1])) ?>"<?= 'state' === $sortBy ? ' aria-current="true"' : '' ?>>Nach Stand</a>
+                    <a class="rex-button" href="<?= $e($url(['s' => 'tree', 'p' => 1])) ?>"<?= 'tree' === $sortBy ? ' aria-current="true"' : '' ?>>Seitenbaum</a>
                 </div>
                 <?php if ('' !== $q): ?><a href="<?= $e($url(['q' => '', 'p' => 1])) ?>">Suche zurücksetzen</a><?php endif; ?>
             </div>
@@ -134,7 +144,7 @@ if (null !== $single) {
                 $path = '' !== $r['url'] ? (string) parse_url($r['url'], PHP_URL_PATH) : ''; ?>
                 <tr class="<?= $muted ? 'is-muted ' : '' ?><?= $r['findings'] ? 'is-clickable' : '' ?>"<?= $r['findings'] ? ' data-has-findings' : '' ?>>
                     <td>
-                        <span class="ui-sm-name" style="padding-left:<?= 'tree' === $sortBy && '' === $q ? (int) $r['depth'] * 20 : 0 ?>px">
+                        <span class="ui-sm-name" data-depth="<?= 'tree' === $sortBy && '' === $q ? min(8, (int) $r['depth']) : 0 ?>">
                             <span class="ui-sm-text">
                                 <span class="ui-sm-title"><?= $e($r['name']) ?><?= $r['cat'] ? ' <span class="ui-sm-kind">Kategorie</span>' : '' ?><?= !empty($r['isOffline']) ? ' <span class="ui-sm-kind">offline</span>' : '' ?></span>
                                 <?= '' !== $path && '/' !== $path ? '<span class="ui-sm-path">' . $e($path) . '</span>' : '' ?>
@@ -202,7 +212,7 @@ if (null !== $single) {
                                         <?= !empty($f['snippet']) ? '<details class="ui-snip"><summary>HTML-Ausschnitt</summary><pre>' . $e($f['snippet']) . '</pre></details>' : '' ?>
                                     </div>
                                     <?php endif; ?>
-                                    <?php if (!empty($f['selector'])): ?><div class="ui-fl-btn"><?= str_replace('class="btn btn-default"', 'class="btn btn-default btn-xs"', BitvTools::showLink($r['url'], $f['selector'], $f['title'], (string) ($f['snippet'] ?? ''))) ?></div><?php endif; ?>
+                                    <?php if (!empty($f['selector'])): ?><div class="ui-fl-btn"><?= BitvTools::showLink($r['url'], $f['selector'], $f['title'], (string) ($f['snippet'] ?? '')) ?></div><?php endif; ?>
                                 </li>
                             <?php endforeach; ?>
                         </ul>
@@ -238,7 +248,7 @@ if (null !== $single) {
         </dl>
     </details>
 </div>
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     document.addEventListener('click', function (ev) {
         // Klick auf die Zeile (nicht auf Link, Knopf oder Menü) klappt die Befunde auf

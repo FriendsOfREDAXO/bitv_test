@@ -9,12 +9,39 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_config;
-use rex_yrewrite;
+use Redaxo\Core\Config;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Language\Language;
+use Yakamara\YRewrite\YRewrite;
+
+use function Redaxo\Core\View\escape;
 
 final class BitvDeclaration
 {
+    /**
+     * Platzhalter für Redakteure: {{bitv_erklaerung}} (Text) und {{bitv_erklaerung_titel}} (Überschrift) in jedem Editor und Modul.
+     * Es zählt die Erklärung der Frontend-Sprache; ohne Freigabe bleibt der Platzhalter leer. Ein umgebendes <p> des Editors fällt weg.
+     */
+    public static function replacePlaceholders(string $html): string
+    {
+        if (!str_contains($html, '{{bitv_erklaerung')) {
+            return $html;
+        }
+        $lang = Language::getCurrentId();
+        $ok = self::published($lang);
+        $map = [
+            'bitv_erklaerung_titel' => $ok ? escape(self::title($lang)) : '',
+            'bitv_erklaerung' => $ok ? '<div class="bitv-erklaerung">' . self::html($lang) . '</div>' : '',
+        ];
+        foreach ($map as $name => $value) {
+            $html = (string) preg_replace_callback('~<p[^>]*>\s*\{\{' . $name . '\}\}\s*</p>~i', static fn (): string => $value, $html); // Callback: $0/\\1 im Text bleiben unverändert
+            $html = str_replace('{{' . $name . '}}', $value, $html);
+        }
+        return $html;
+    }
+
     public const STATUS = [
         'partial' => ['teilweise vereinbar', 'ist mit den Anforderungen der BITV 2.0 teilweise vereinbar'],
         'full' => ['vollständig vereinbar', 'ist mit den Anforderungen der BITV 2.0 vollständig vereinbar'],
@@ -74,7 +101,7 @@ final class BitvDeclaration
             return true;
         }
         foreach (['org', 'url', 'noncontent', 'reasons', 'alternatives', 'service', 'method_note', 'created', 'checked', 'email', 'phone', 'form_url', 'response', 'arbitration'] as $k) {
-            if ('' !== trim((string) rex_config::get(BitvSettings::NS, self::key($k, $c), ''))) {
+            if ('' !== trim((string) Config::get(BitvSettings::NS, self::key($k, $c), ''))) {
                 return true;
             }
         }
@@ -86,10 +113,10 @@ final class BitvDeclaration
     {
         $c = self::resolve($clang);
         $main = $c === BitvService::mainClang();
-        $bfsg = 'bfsg' === (string) rex_config::get(BitvSettings::NS, self::key('template', $c), 'bitv');
+        $bfsg = 'bfsg' === (string) Config::get(BitvSettings::NS, self::key('template', $c), 'bitv');
         // Vorgaben nur für die Hauptsprache; weitere Sprachen erben nichts (der Standardtext der Hauptsprache ist deutsch) und beginnen leer
         $defaults = $main ? [
-            'org' => (string) rex::getServerName(),
+            'org' => (string) BitvTools::siteName(),
             'status' => 'partial',
             'method' => 'self',
             'response' => 'Wir beantworten Ihre Rückmeldung in der Regel innerhalb von zwei Wochen.',
@@ -102,7 +129,7 @@ final class BitvDeclaration
             'template' => 'bitv',
             'published' => '0',
         ];
-        return (string) rex_config::get(BitvSettings::NS, self::key($key, $c), $defaults[$key] ?? '');
+        return (string) Config::get(BitvSettings::NS, self::key($key, $c), $defaults[$key] ?? '');
     }
 
     /** Gewählte Vorlage: bitv (öffentliche Stelle) oder bfsg (privates Unternehmen). */
@@ -119,7 +146,7 @@ final class BitvDeclaration
 
     public static function set(string $key, string $value, ?int $clang = null): void
     {
-        rex_config::set(BitvSettings::NS, self::key($key, self::resolve($clang)), $value);
+        Config::set(BitvSettings::NS, self::key($key, self::resolve($clang)), $value);
     }
 
     /**
@@ -137,12 +164,14 @@ final class BitvDeclaration
         if ('' !== $url) {
             return $url;
         }
-        $domain = null;
-        if (class_exists('rex_yrewrite')) {
-            $domain = $c !== BitvService::mainClang() ? rex_yrewrite::getDomainByArticleId(\rex_article::getSiteStartArticleId(), $c) : null;
-            $domain ??= rex_yrewrite::getDefaultDomain();
+        // Mehrsprachig: die Domain der Startseite dieser Sprache, sonst die Adresse der Website
+        if ($c !== BitvService::mainClang()) {
+            $domain = YRewrite::getDomainByArticleId(Article::getSiteStartArticleId(), $c);
+            if ('default' !== $domain->getName()) {
+                return rtrim($domain->getUrl(), '/');
+            }
         }
-        return $domain ? rtrim($domain->getUrl(), '/') : rtrim(rex::getServer(), '/');
+        return rtrim((string) BitvTools::baseUrl(), '/');
     }
 
     /** Vorschlag für „Nicht barrierefreie Inhalte“ aus den offenen Prüfschritten. */
@@ -155,7 +184,7 @@ final class BitvDeclaration
     {
         $lines = [];
         $texts = [];
-        foreach (\rex_sql::factory()->getArray('SELECT bitv_number, wcag_reference, declaration_text FROM ' . \rex::getTable('bitv_test_catalog')) as $c) {
+        foreach (Sql::factory()->getArray('SELECT bitv_number, wcag_reference, declaration_text FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog') as $c) {
             $texts[$c['bitv_number']] = $c;
         }
         foreach (BitvReport::data()['open'] as $o) {
@@ -188,7 +217,7 @@ final class BitvDeclaration
     public static function html(?int $clang = null): string
     {
         $c = self::resolve($clang);
-        $e = static fn (string $s): string => rex_escape($s);
+        $e = static fn (string $s): string => escape($s);
         $org = '' !== self::get('org', $c) ? self::get('org', $c) : 'Die Stelle, die diese Website betreibt';
         $url = self::siteUrl($c);
         $bfsg = 'bfsg' === self::template($c);

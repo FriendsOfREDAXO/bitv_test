@@ -1,2 +1,10 @@
 bitv_test_title = BITV-Test
-bitv_test_desc = BITV 2.0 / WCAG 2.1 & 2.2: Prüfschritte bewerten, Erfüllungsgrad ermitteln, Bericht erstellen
+bitv_test_perm_main = BITV-Test: AddOn öffnen
+bitv_test_perm_dashboard = BITV-Test: Dashboard
+bitv_test_perm_test = BITV-Test: Prüfschritte bewerten
+bitv_test_perm_frontend = BITV-Test: Website prüfen, Befunde und Medien
+bitv_test_perm_report = BITV-Test: Prüfbericht
+bitv_test_perm_declaration = BITV-Test: Erklärung zur Barrierefreiheit
+bitv_test_perm_settings = BITV-Test: Einstellungen
+bitv_test_perm_structure = BITV-Test: Barrierefreiheit in der Strukturverwaltung anzeigen
+bitv_test_media_decorative = Dekoratives Bild (kein Alt-Text nötig)

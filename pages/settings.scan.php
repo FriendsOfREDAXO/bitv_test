@@ -2,6 +2,7 @@
 
 /** BITV-Test: Einstellungen → Prüfumfang (Profil, Umfang, Ablauf). */
 
+use Redaxo\Core\Language\Language;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvCron;
 use FriendsOfRedaxo\BitvTest\BitvDeclaration;
@@ -20,7 +21,7 @@ $selLevels = BitvSettings::list('levels');
 $selContent = BitvSettings::list('content');
 ?>
 <div class="bitv-ui">
-<form action="<?= BitvService::pageUrl() ?>" method="post">
+<form action="<?= $e(BitvService::pageUrl()) ?>" method="post">
 <?= $csrf->getHiddenField() ?>
 <fieldset class="ui-sets" <?= $dis ?>>
     <section class="ui-fs">
@@ -28,7 +29,7 @@ $selContent = BitvSettings::list('content');
         <div class="ui-fields">
             <div class="ui-field ui-field--wide">
                 <label for="bitv-profile">Prüfprofil</label>
-                <select class="form-control" id="bitv-profile" name="profile">
+                <select class="rex-input" id="bitv-profile" name="profile">
                     <?php foreach (BitvSettings::PROFILES as $k => [$label]): ?><option value="<?= $k ?>"<?= $profile === $k ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach; ?>
                 </select>
                 <p class="ui-field-help">WCAG 2.1 blendet die sechs Kriterien aus, die erst mit WCAG 2.2 neu sind.</p>
@@ -50,25 +51,25 @@ $selContent = BitvSettings::list('content');
         <div class="ui-fields">
             <div class="ui-field">
                 <label for="bitv-max">Seiten pro Lauf</label>
-                <input class="form-control" id="bitv-max" type="number" min="1" max="2000" name="max_urls" value="<?= (int) BitvSettings::get('max_urls') ?>">
+                <input class="rex-input" id="bitv-max" type="number" min="1" max="2000" name="max_urls" value="<?= (int) BitvSettings::get('max_urls') ?>">
                 <p class="ui-field-help">Höchstens so viele Seiten prüft ein Lauf.</p>
             </div>
             <div class="ui-field">
                 <label for="bitv-to">Zeitlimit je Seite (Sekunden)</label>
-                <input class="form-control" id="bitv-to" type="number" min="3" max="60" name="timeout" value="<?= (int) BitvSettings::get('timeout') ?>">
+                <input class="rex-input" id="bitv-to" type="number" min="3" max="60" name="timeout" value="<?= (int) BitvSettings::get('timeout') ?>">
             </div>
             <?= $sCheck('ssl_verify', 'SSL-Zertifikat prüfen', (bool) BitvSettings::get('ssl_verify'), 'Auf lokalen Testumgebungen mit eigenem Zertifikat ausschalten.') ?>
             <?= $sCheck('scan_offline', 'Auch offline gestellte Seiten prüfen', (bool) BitvSettings::get('scan_offline'), 'Liefert die Website für sie 404, erscheinen sie als „offline“.') ?>
             <?= $sCheck('scan_on_save', 'Nach dem Speichern eines Artikels diese Seite automatisch prüfen', (bool) BitvSettings::get('scan_on_save'), 'Ohne diese Einstellung zeigt der Artikel nach einer Änderung ein Fragezeichen (bitte neu prüfen). Mit ihr prüft der Server die Seite direkt nach dem Speichern im Hintergrund, Sie müssen nicht warten. Die Genaue Prüfung im Browser lässt sich nicht automatisch starten.') ?>
-            <?php $altC = BitvService::clang(); $altMain = $altC === BitvService::mainClang(); $altLang = BitvService::isMultilingual() ? ' (' . (string) rex_clang::get($altC)?->getName() . ')' : ''; ?>
+            <?php $altC = BitvService::clang(); $altMain = $altC === BitvService::mainClang(); $altLang = BitvService::isMultilingual() ? ' (' . (string) Language::get($altC)?->name . ')' : ''; ?>
             <div class="ui-field ui-field--wide">
                 <label for="bitv-alt">Alt-Feld im Medienpool<?= $e($altLang) ?></label>
-                <input class="form-control" id="bitv-alt" name="media_alt_field" value="<?= $e((string) BitvSettings::getLang('media_alt_field', $altC)) ?>" placeholder="<?= $altMain ? 'med_description' : 'leer = wie Hauptfeld' ?>">
+                <input class="rex-input" id="bitv-alt" name="media_alt_field" value="<?= $e((string) BitvSettings::getLang('media_alt_field', $altC)) ?>" placeholder="<?= $altMain ? 'meta_alt' : 'leer = wie Hauptfeld' ?>">
                 <p class="ui-field-help">Name des Metainfo-Felds mit dem Alt-Text<?= $altMain ? '. Leer = automatisch suchen.' : ' für diese Sprache. Leer = dasselbe Feld wie in der Hauptsprache (' . $e((string) BitvMedia::altField(BitvService::mainClang())) . ').' ?></p>
             </div>
         </div>
     </section>
-    <?= $sSave([['save_scan', 'Speichern', 'btn-save', '']]) ?>
+    <?= $sSave([['save_scan', 'Speichern', 'primary', '']]) ?>
 </fieldset>
 </form>
 </div>

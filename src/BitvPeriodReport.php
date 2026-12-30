@@ -6,10 +6,16 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_article;
-use rex_clang;
-use rex_sql;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Log\Logger;
+
+use function count;
+use function Redaxo\Core\View\escape;
+
+use const E_WARNING;
 
 final class BitvPeriodReport
 {
@@ -48,16 +54,16 @@ final class BitvPeriodReport
     public static function data(array $r, ?int $clang = null): array
     {
         $clang ??= BitvService::clang();
-        if (!rex_clang::exists($clang)) {
+        if (!Language::exists($clang)) {
             $clang = BitvService::mainClang();
         }
         $multi = BitvService::isMultilingual();
         $sc = $multi ? ' AND clang_id = :c' : '';
         $cp = $multi ? ['c' => $clang] : [];
-        $db = rex_sql::factory();
+        $db = Sql::factory();
         $fromD = date('Y-m-d', $r['from']);
         $toD = date('Y-m-d', $r['to']);
-        $snap = rex::getTable('bitv_test_snapshots');
+        $snap = Core::TABLE_PREFIX . 'bitv_test_snapshots';
         $before = $db->getArray("SELECT * FROM $snap WHERE taken_on < :f$sc ORDER BY taken_on DESC LIMIT 1", ['f' => $fromD] + $cp)[0] ?? null;
         $inside = $db->getArray("SELECT * FROM $snap WHERE taken_on BETWEEN :f AND :t$sc ORDER BY taken_on", ['f' => $fromD, 't' => $toD] + $cp);
         $start = $before ?: ($inside[0] ?? null);
@@ -119,8 +125,8 @@ final class BitvPeriodReport
                     $re = true;
                 }
             }
-            $a = rex_article::get($aid, $clang);
-            $pages[] = ['id' => $aid, 'name' => $a ? $a->getName() : ('Artikel ' . $aid), 'ts' => $c['ts'], 'user' => $c['user'], 'rechecked' => $re];
+            $a = Article::get($aid, $clang);
+            $pages[] = ['id' => $aid, 'name' => $a ? $a->name : ('Artikel ' . $aid), 'ts' => $c['ts'], 'user' => $c['user'], 'rechecked' => $re];
         }
         usort($pages, static fn (array $a, array $b): int => $b['ts'] <=> $a['ts']);
         $improved = 0;
@@ -179,13 +185,13 @@ final class BitvPeriodReport
      */
     public static function html(array $d, string $mode = 'customer', bool $mail = false): string
     {
-        $e = static fn (?string $v): string => rex_escape((string) $v);
+        $e = static fn (?string $v): string => escape((string) $v);
         $internal = 'internal' === $mode;
         $r = $d['range'];
         $c = $d['counts'];
         $s = $d['start'];
         $en = $d['end'];
-        $site = $e(rex::getServerName() ?: 'Website');
+        $site = $e(BitvTools::siteName() ?: 'Website');
         $lang = self::langName((int) ($d['clang'] ?? 0));
         $box = static fn (string $big, string $label, string $note = ''): string => '<td style="width:25%;padding:12px 10px;border:1px solid #d9dde1;text-align:center;vertical-align:top"><div style="font-size:24px;font-weight:600;line-height:1.2">' . $big . '</div><div style="font-size:12px;color:#52606d;margin-top:2px">' . $label . '</div>' . ('' !== $note ? '<div style="font-size:12px;margin-top:4px">' . $note . '</div>' : '') . '</td>';
         $pct = static fn (?float $v): string => null === $v ? '–' : rtrim(rtrim(number_format($v, 1, ',', ''), '0'), ',') . ' %';
@@ -284,7 +290,7 @@ final class BitvPeriodReport
             }
             if ($d['users']) {
                 arsort($d['users']);
-                $o .= $h2('Aktivität nach Benutzer') . '<p style="margin:0">' . implode(' · ', array_map(static fn ($u, $n): string => rex_escape((string) $u) . ': ' . (int) $n, array_keys($d['users']), $d['users'])) . '</p>';
+                $o .= $h2('Aktivität nach Benutzer') . '<p style="margin:0">' . implode(' · ', array_map(static fn ($u, $n): string => escape((string) $u) . ': ' . (int) $n, array_keys($d['users']), $d['users'])) . '</p>';
             }
         }
 
@@ -298,7 +304,7 @@ final class BitvPeriodReport
         $r = $d['range'];
         $en = $d['end'];
         $lang = self::langName((int) ($d['clang'] ?? 0));
-        $t = ('month' === $r['kind'] ? 'Monatsbericht' : 'Wochenbericht') . ' Barrierefreiheit' . ('' !== $lang ? ' – ' . $lang : '') . ', ' . (rex::getServerName() ?: 'Website') . ', ' . $r['label'] . "\n\n";
+        $t = ('month' === $r['kind'] ? 'Monatsbericht' : 'Wochenbericht') . ' Barrierefreiheit' . ('' !== $lang ? ' – ' . $lang : '') . ', ' . (BitvTools::siteName() ?: 'Website') . ', ' . $r['label'] . "\n\n";
         $t .= 'Erfüllungsgrad: ' . (null === $en['quota'] ? '–' : (int) $en['quota'] . ' %') . ', Fehler: ' . (null === $en['errors'] ? '–' : (int) $en['errors']) . ', Hinweise: ' . (null === $en['warnings'] ? '–' : (int) $en['warnings']) . "\n";
         $t .= 'Behoben: ' . $d['fixed'] . ', neu: ' . $d['new'] . "\n";
         $t .= 'Seiten geändert: ' . count($d['pages']) . ' (davon neu geprüft: ' . $d['pagesRechecked'] . ")\n";
@@ -309,7 +315,7 @@ final class BitvPeriodReport
     /** Anzeigename der Sprache, nur bei mehrsprachigen Websites (sonst leer). */
     private static function langName(int $clang): string
     {
-        return $clang > 0 && BitvService::isMultilingual() ? (string) (rex_clang::get($clang)?->getName() ?? '') : '';
+        return $clang > 0 && BitvService::isMultilingual() ? (string) (Language::get($clang)?->name ?? '') : '';
     }
 
     /** Grund des letzten Versandfehlers. */
@@ -338,7 +344,7 @@ final class BitvPeriodReport
         if (!BitvService::isMultilingual()) {
             return self::sendFor($emails, $kind, $which, $mode, [BitvService::mainClang()], false);
         }
-        $all = array_map('intval', rex_clang::getAllIds());
+        $all = array_map('intval', Language::getAllIds());
         $sel = null !== $clangs ? array_map('intval', $clangs) : array_map('intval', BitvSettings::list('cron_clangs'));
         $list = array_values(array_intersect($all, $sel)) ?: $all;
         return self::sendFor($emails, $kind, $which, $mode, $list, true);
@@ -350,8 +356,8 @@ final class BitvPeriodReport
      */
     private static function sendFor(array $emails, string $kind, string $which, string $mode, array $clangs, bool $sections): bool
     {
-        if (!$emails || !\rex_addon::get('phpmailer')->isAvailable()) {
-            self::$lastError = $emails ? 'Das AddOn phpmailer ist nicht verfügbar.' : 'Kein Empfänger.';
+        if (!$emails) {
+            self::$lastError = 'Kein Empfänger.';
             return false;
         }
         $r = self::range($kind, $which);
@@ -361,34 +367,28 @@ final class BitvPeriodReport
             $d = self::data($r, $c);
             if ($sections) {
                 $html .= '<div style="margin:0 0 20px">' . self::html($d, $mode, true) . '</div>';
-                $text .= '=== ' . (string) (rex_clang::get($c)?->getName() ?? '#' . $c) . " ===\n" . self::text($d, $mode) . "\n";
+                $text .= '=== ' . (string) (Language::get($c)?->name ?? '#' . $c) . " ===\n" . self::text($d, $mode) . "\n";
             } else {
                 $html = self::html($d, $mode, true);
                 $text = self::text($d, $mode);
             }
         }
         $html = '<div style="background:#f3f5f7;padding:16px">' . $html . '</div>';
-        $subject = ('month' === $r['kind'] ? 'Monatsbericht' : 'Wochenbericht') . ' Barrierefreiheit: ' . (rex::getServerName() ?: 'Website') . ', ' . $r['short'];
+        $subject = ('month' === $r['kind'] ? 'Monatsbericht' : 'Wochenbericht') . ' Barrierefreiheit: ' . (BitvTools::siteName() ?: 'Website') . ', ' . $r['short'];
         if (!$sections && BitvService::isMultilingual()) {
-            $subject .= ' (' . (string) (rex_clang::get($clangs[0])?->getName() ?? '') . ')';
+            $subject .= ' (' . (string) (Language::get($clangs[0])?->name ?? '') . ')';
         }
         self::$lastError = '';
         $ok = true;
         $sent = 0;
         foreach ($emails as $to) {
-            $mail = new \rex_mailer();
-            $mail->CharSet = 'utf-8';
-            $mail->isHTML(true);
-            $mail->addAddress($to);
-            $mail->Subject = $subject;
-            $mail->Body = $html;
-            $mail->AltBody = $text;
-            if ($mail->send()) {
+            $error = BitvReport::mail($to, $subject, $html, $text);
+            if (null === $error) {
                 ++$sent;
             } else {
                 $ok = false;
-                self::$lastError .= ('' !== self::$lastError ? ' ' : '') . $to . ': ' . $mail->ErrorInfo;
-                \rex_logger::logError(E_WARNING, 'BITV-Test: Bericht an ' . $to . ' nicht gesendet: ' . $mail->ErrorInfo, __FILE__, __LINE__);
+                self::$lastError .= ('' !== self::$lastError ? ' ' : '') . $to . ': ' . $error;
+                Logger::logError(E_WARNING, 'BITV-Test: Bericht an ' . $to . ' nicht gesendet: ' . $error, __FILE__, __LINE__);
             }
         }
         // je Sprache ein Vermerk, damit er in der Chronik jeder betroffenen Sprache steht

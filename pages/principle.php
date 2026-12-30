@@ -1,21 +1,28 @@
 <?php
 
-/** BITV-Test: Prüfschritte eines WCAG-Prinzips bewerten (ein Tab je Prinzip, siehe boot.php). */
+/** BITV-Test: Prüfschritte eines WCAG-Prinzips bewerten (ein Tab je Prinzip, siehe BitvTestAddon). */
 
+use Redaxo\Core\Backend\Controller;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\View\Message;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$principle = BitvService::principleByPageKey((string) rex_be_controller::getCurrentPagePart(3));
+$principle = BitvService::principleByPageKey((string) Controller::getCurrentPagePart(3));
 if (null === $principle) {
-    echo rex_view::error('Unbekannte Seite.');
+    echo Message::error('Unbekannte Seite.');
     return;
 }
 $labels = BitvService::principles();
 
 $message = BitvService::handleSave($principle);
-if (null !== $message && '' !== rex_post('bitv_ajax', 'string', '')) {
+if (null !== $message && '' !== Request::post('bitv_ajax', 'string', '')) {
     // Autosave: nur die neuen Prozentwerte zurückgeben (schnell, ohne die Seite neu zu zeichnen)
     $badge = static fn (array $p): array => ['class' => BitvTools::quotaClass($p['quota']), 'text' => null === $p['quota'] ? '–' : $p['quota'] . ' %'];
     $all = BitvService::progress();
@@ -25,31 +32,31 @@ if (null !== $message && '' !== rex_post('bitv_ajax', 'string', '')) {
     }
     $mine = BitvService::progress($principle);
     $badges['panel'] = $badge($mine);
-    rex_response::cleanOutputBuffers();
+    Response::cleanOutputBuffers();
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => '' === $message, 'error' => $message, 'badges' => $badges, 'checked' => $mine['checked'], 'total' => $mine['total']]);
     exit;
 }
 if ('' === $message) {
-    echo rex_view::success('Bewertungen gespeichert.');
+    echo Message::success('Bewertungen gespeichert.');
 } elseif (null !== $message) {
-    echo rex_view::error($message);
+    echo Message::error($message);
 }
 
 $steps = BitvService::steps($principle);
 $results = BitvService::results();
 $canEdit = BitvService::canEdit();
 $progress = BitvService::progress($principle);
-$token = rex_csrf_token::factory(BitvService::CSRF_ID);
+$token = CsrfToken::factory(BitvService::CSRF_ID);
 $levelLabel = ['A' => 'label-default', 'AA' => 'label-primary', 'AAA' => 'label-success'];
 $typeLabel = ['manual' => 'manuell', 'semi_automatic' => 'halbautomatisch', 'sa11y_related' => 'Sa11y-bezogen'];
 // Wer hat zuletzt was geändert? Benutzer-Login und Verlauf je Prüfschritt
 $logins = [];
-foreach (rex_sql::factory()->getArray('SELECT id, login FROM ' . rex::getTable('user')) as $u) {
+foreach (Sql::factory()->getArray('SELECT id, login FROM ' . Core::TABLE_PREFIX . 'user') as $u) {
     $logins[(int) $u['id']] = $u['login'];
 }
 $history = [];
-foreach (rex_sql::factory()->getArray('SELECT catalog_id, rating_old, rating_new, note_changed, source, user_login, changed_at FROM ' . rex::getTable('bitv_test_history') . ' WHERE test_id = :t ORDER BY id DESC', ['t' => BitvService::runId()]) as $h) {
+foreach (Sql::factory()->getArray('SELECT catalog_id, rating_old, rating_new, note_changed, source, user_login, changed_at FROM ' . Core::TABLE_PREFIX . 'bitv_test_history' . ' WHERE test_id = :t ORDER BY id DESC', ['t' => BitvService::runId()]) as $h) {
     if (count($history[(int) $h['catalog_id']] ?? []) < 6) {
         $history[(int) $h['catalog_id']][] = $h;
     }
@@ -58,12 +65,12 @@ $ratingLabel = static fn (?string $k): string => $k ? (BitvService::RATINGS[$k][
 $stamp = static fn (?string $d): string => $d ? date('d.m.Y \u\m H:i', (int) strtotime($d)) . ' Uhr' : '';
 // Statussymbol je Bewertung (schneller Überblick beim Scrollen)
 $icon = [
-    'passed' => ['fa-check-circle', 'bitv-st-ok', 'erfüllt'],
-    'mostly_passed' => ['fa-check-circle', 'bitv-st-ok', 'eher erfüllt'],
-    'partially_passed' => ['fa-adjust', 'bitv-st-mid', 'teilweise erfüllt'],
-    'mostly_failed' => ['fa-times-circle', 'bitv-st-bad', 'eher nicht erfüllt'],
-    'failed' => ['fa-times-circle', 'bitv-st-bad', 'nicht erfüllt'],
-    'not_applicable' => ['fa-minus-circle', 'bitv-st-na', 'nicht anwendbar'],
+    'passed' => ['fa-solid fa-circle-check', 'bitv-st-ok', 'erfüllt'],
+    'mostly_passed' => ['fa-solid fa-circle-check', 'bitv-st-ok', 'eher erfüllt'],
+    'partially_passed' => ['fa-solid fa-circle-half-stroke', 'bitv-st-mid', 'teilweise erfüllt'],
+    'mostly_failed' => ['fa-solid fa-circle-xmark', 'bitv-st-bad', 'eher nicht erfüllt'],
+    'failed' => ['fa-solid fa-circle-xmark', 'bitv-st-bad', 'nicht erfüllt'],
+    'not_applicable' => ['fa-solid fa-circle-minus', 'bitv-st-na', 'nicht anwendbar'],
 ];
 
 $group = ['passed' => 'ok', 'mostly_passed' => 'ok', 'partially_passed' => 'mid', 'mostly_failed' => 'bad', 'failed' => 'bad', 'not_applicable' => 'na'];
@@ -75,20 +82,20 @@ foreach ($steps as $s) {
 }
 $pct = $progress['total'] ? (int) round($progress['checked'] / $progress['total'] * 100) : 0;
 ?>
-<noscript><style>.bitv-ui .ui-step-body[hidden] { display: block; } .bitv-ui .ui-step-toggle { display: none; }</style></noscript>
+<noscript><style nonce="<?= Response::getNonce() ?>">.bitv-ui .ui-step-body[hidden] { display: block; } .bitv-ui .ui-step-toggle { display: none; }</style></noscript>
 <div class="bitv-ui">
     <?= BitvTools::langNotice('Bewertungen und Notizen gelten nur für diese Sprache. Jede Sprache wird getrennt geprüft.') ?>
     <div class="ui-progress">
         <strong class="bitv-count"><?= (int) $progress['checked'] ?> von <?= (int) $progress['total'] ?> geprüft</strong>
-        <span class="ui-bar" role="img" aria-label="<?= $pct ?> Prozent der Schritte bewertet"><span class="ui-bar-fill" style="width:<?= $pct ?>%"></span></span>
+        <span class="ui-bar" role="img" aria-label="<?= $pct ?> Prozent der Schritte bewertet"><span class="ui-bar-fill bitv-w<?= $pct ?>"></span></span>
         <span class="ui-fine-inline">Erfüllungsgrad</span> <?= BitvTools::badge($progress['quota'], 'panel') ?>
     </div>
 
     <div class="ui-listbar" data-steps-filter>
         <div class="ui-bar-main">
-            <label class="ui-bar-search"><span class="sr-only">Prüfschritte durchsuchen</span><input type="search" class="form-control" id="ui-sq" placeholder="Suchen: Nummer, Titel, Ziel …" autocomplete="off"></label>
+            <label class="ui-bar-search"><span class="sr-only">Prüfschritte durchsuchen</span><input type="search" class="rex-input" id="ui-sq" placeholder="Suchen: Nummer, Titel, Ziel …" autocomplete="off"></label>
             <label class="ui-bar-field"><span>Stand</span>
-                <select class="form-control" id="ui-sf">
+                <select class="rex-input" id="ui-sf">
                     <?php foreach (['all' => ['Alle', count($steps)], 'open' => ['Offen', $counts['open']], 'ok' => ['Erfüllt', $counts['ok']], 'mid' => ['Teilweise', $counts['mid']], 'bad' => ['Nicht erfüllt', $counts['bad']], 'na' => ['Nicht anwendbar', $counts['na']]] as $k => [$label, $n]): ?>
                         <option value="<?= $k ?>" data-label="<?= $e($label) ?>" data-n="<?= $k ?>"><?= $e($label) ?> (<?= (int) $n ?>)</option>
                     <?php endforeach; ?>
@@ -106,7 +113,7 @@ $pct = $progress['total'] ? (int) round($progress['checked'] / $progress['total'
         <?php foreach ($steps as $s):
             $id = (int) $s['id'];
             $r = $results[$id] ?? null;
-            [$ic, $icClass, $icText] = $r ? $icon[$r['rating']] : ['fa-circle-o', 'bitv-st-open', 'noch nicht geprüft'];
+            [$ic, $icClass, $icText] = $r ? $icon[$r['rating']] : ['fa-regular fa-circle', 'bitv-st-open', 'noch nicht geprüft'];
             $grp = $r ? ($group[$r['rating']] ?? 'open') : 'open';
             $cov = BitvScanner::COVERAGE[$s['bitv_number']] ?? null;
             $hasNote = '' !== trim((string) ($r['notes'] ?? ''));
@@ -127,7 +134,7 @@ $pct = $progress['total'] ? (int) round($progress['checked'] / $progress['total'
                 </div>
                 <div class="ui-step-rate">
                     <label class="sr-only" for="rating-<?= $id ?>">Bewertung zu <?= $e($s['bitv_number']) ?></label>
-                    <select class="form-control" id="rating-<?= $id ?>" name="rating[<?= $id ?>]"<?= $canEdit ? '' : ' disabled' ?>>
+                    <select class="rex-input" id="rating-<?= $id ?>" name="rating[<?= $id ?>]"<?= $canEdit ? '' : ' disabled' ?>>
                         <option value="">Nicht geprüft</option>
                         <?php foreach (BitvService::RATINGS as $key => [$label]): ?><option value="<?= $key ?>"<?= $r && $r['rating'] === $key ? ' selected' : '' ?>><?= $e($label) ?></option><?php endforeach; ?>
                     </select>
@@ -140,7 +147,7 @@ $pct = $progress['total'] ? (int) round($progress['checked'] / $progress['total'
                             <p class="ui-fine">WCAG <?= $e($s['wcag_reference']) ?><?= BitvBrowser::covers($s['bitv_number']) ? ' · die Genaue Prüfung (axe-core, Sa11y) liefert Hinweise zu diesem Schritt' : '' ?>
                                 <?= ($r['source'] ?? 'manual') === 'auto' ? ' · <a href="' . $e(BitvTools::url('bitv_test/website/findings', ['step' => $s['bitv_number']], false)) . '">Befunde der automatischen Prüfung ansehen</a>' : '' ?></p>
                             <h4><label for="notes-<?= $id ?>">Befund / Notiz</label></h4>
-                            <textarea class="form-control" id="notes-<?= $id ?>" rows="3" name="notes[<?= $id ?>]"<?= $canEdit ? '' : ' disabled' ?>><?= $e((string) ($r['notes'] ?? '')) ?></textarea>
+                            <textarea class="rex-input" id="notes-<?= $id ?>" rows="3" name="notes[<?= $id ?>]"<?= $canEdit ? '' : ' disabled' ?>><?= $e((string) ($r['notes'] ?? '')) ?></textarea>
                             <?php if (!empty($history[$id])): ?>
                                 <h4>Verlauf</h4>
                                 <ul class="ui-history">
@@ -154,11 +161,11 @@ $pct = $progress['total'] ? (int) round($progress['checked'] / $progress['total'
         <?php endforeach; ?>
         </div>
         <?php if ($canEdit): ?>
-            <div class="ui-savebar"><button class="btn btn-save" type="submit">Speichern</button><span class="bitv-autohint"><i class="rex-icon fa-check-circle" aria-hidden="true"></i> Änderungen werden automatisch gespeichert</span></div>
+            <div class="ui-savebar"><button class="rex-button bitv-save" data-variant="primary" type="submit">Speichern</button><span class="bitv-autohint"><i class="rex-icon fa-solid fa-circle-check" aria-hidden="true"></i> Änderungen werden automatisch gespeichert</span></div>
         <?php endif; ?>
     </form>
 </div>
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var wrap = document.getElementById('ui-steps'); if (!wrap) { return; }
     var steps = Array.prototype.slice.call(wrap.querySelectorAll('.ui-step')), f = 'all', kinds = {}, q = '', info = document.getElementById('ui-scount');

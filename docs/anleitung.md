@@ -1,15 +1,15 @@
 # Anleitung für die Administration
 
-Diese Seite erklärt, wie Sie den BITV-Test **einrichten und betreiben**. Wie Redakteurinnen und Redakteure eine Website prüfen, steht verständlich unter **So prüfen Sie** (Tab rechts neben „Einstellungen“).
+Diese Seite erklärt, wie Sie den BITV-Test **einrichten und betreiben**. Wie Redakteurinnen und Redakteure eine Website prüfen, steht verständlich unter **So prüfen Sie** (Tab links neben „Einstellungen“).
 
 ## 1. Installation und Update
 
-1. AddOn in `redaxo/src/addons/bitv_test` ablegen und im Backend unter **AddOns** installieren und aktivieren.
-2. Beim Update genügt „Neu installieren“. Bewertungen, Verlauf und Einstellungen bleiben erhalten. Die Tabelle `bitv_test_rescan` wird bei Bedarf angelegt und übernimmt alte Einträge aus `rex_config`.
-3. Optional aktivieren: **cronjob** (regelmäßige Prüfung und Bericht), **FOR Sa11y** (zusätzliche Hinweise in der Genauen Prüfung, keine Voraussetzung).
-4. Nach einem Update ab 0.19 prüfen: Das Recht `bitv_test[structure]` (Spalte „Barrierefreiheit“ in der Strukturverwaltung) müssen Sie den gewünschten Rollen selbst zuweisen; Admins sehen die Spalte immer. Für den Cronjob muss ein Systemcron laufen (Abschnitt 4).
+1. AddOn in `addons/bitv_test` ablegen und mit `composer require friendsofredaxo/bitv_test:@dev` einbinden.
+2. Nach der Installation und nach jedem Update `php bin/console migrate` ausführen. Bewertungen, Verlauf und Einstellungen bleiben erhalten.
+3. Optional: ein Systemcron für die regelmäßige Prüfung und den Bericht (Abschnitt 4) und **FOR Sa11y** (zusätzliche Hinweise in der Genauen Prüfung, keine Voraussetzung).
+4. Das Recht `bitv_test[structure]` (Spalte „Barrierefreiheit“ in der Strukturverwaltung) müssen Sie den gewünschten Rollen selbst zuweisen; Admins sehen die Spalte immer. Für den Cronjob muss ein Systemcron laufen (Abschnitt 4).
 
-Die Datenbank ergänzt das Update selbst (zum Beispiel die Spalte `findings.recurring_of` für wiederkehrende Befunde). Das gilt auch, wenn Sie den Ordner einfach ersetzen (ohne Installer): Beim ersten Aufruf im Backend oder auf der Konsole legt das AddOn fehlende Tabellen und Spalten an.
+Fehlende Tabellen und Spalten ergänzt `php bin/console migrate`. Der Befehl lässt sich gefahrlos mehrmals ausführen.
 
 ## 2. Rechte
 
@@ -46,14 +46,16 @@ Alles, was ausgeschlossen ist, nennt der Prüfbericht.
 
 1. Tab **Automatik** öffnen.
 2. Rhythmus und Empfänger eintragen (eine Adresse pro Zeile).
-3. Auf **Speichern und Cronjob einrichten** klicken. Das legt den Cronjob im AddOn „cronjob“ an.
-4. Mit **Testbericht jetzt senden** prüfen Sie den Versand. **Cronjob entfernen** nimmt ihn wieder heraus.
+3. **Speichern und einschalten** wählen. **Speichern** allein schaltet die Automatik nicht ein.
+4. Mit **Testbericht senden** prüfen Sie den Versand. Zum Abschalten **Automatische Prüfung ausschalten** wählen.
 
 **Der Cronjob läuft nur über einen Systemcron.** Besuche im Frontend oder Backend starten ihn nicht; ohne Systemcron läuft nie ein automatischer Lauf. Richten Sie auf dem Server einen Cron ein, der die Datei mindestens stündlich startet, zum Beispiel:
 
 ```
-*/5 * * * * php /pfad/zur/website/redaxo/bin/console cronjob:run
+*/5 * * * * php /pfad/zur/website/bin/console cronjob:run
 ```
+
+Der BITV-Test ruft nur die eigene Website ab und muss deshalb ihre Adresse kennen. Tragen Sie eine Domain in YRewrite ein oder setzen Sie in der `.env` die Variable `REX_BASE_URL` (zum Beispiel `https://www.example.org/`). Ohne beides bricht jeder Prüflauf mit einem Hinweis ab. Ausnahme: Im Dev-Modus (`REX_MODE=dev`) gilt im Backend die Adresse aus dem Browser. Absender und Versandweg der Mails legen `REX_MAILER_FROM` und `MAILER_DSN` fest.
 
 Ungültige E-Mail-Adressen werden nicht verwendet und beim Speichern gemeldet.
 
@@ -65,7 +67,7 @@ Ein unterbrochener Lauf wird beim nächsten Start weitergeführt (innerhalb eine
 
 Der Reiter **Prüfbericht → Chronik** hält fest, was wann passiert ist: abgeschlossene Gesamtläufe (mit der Zahl der behobenen und neuen Befunde), Einzelprüfungen, Änderungen an Seiten (Inhalt gespeichert, Block hinzugefügt, geändert, gelöscht, mit Benutzer), geänderte Bewertungen und gesendete Berichte. Oben stehen drei Wochendiagramme (Fehler und Hinweise, Erfüllungsgrad, Aktivität), darunter die Ereignisse, nach Kalenderwoche aufklappbar. Beim ersten Öffnen werden vorhandene Läufe und Bewertungen nachgetragen. Seitenänderungen aus früherer Zeit lassen sich nicht rekonstruieren.
 
-**Chronik aufräumen.** Unter *Einstellungen → Daten → Chronik aufräumen* löschen Sie Einträge, die älter sind als die gewählte Zahl Monate (mit Bestätigung „LÖSCHEN“). Gelöscht wird nur die Chronik; die Wochenwerte der Diagramme und alle Bewertungen bleiben. Automatisch geht das unter *Einstellungen → Automatik → Chronik automatisch aufräumen*: Schalter einschalten, Monate wählen, **Speichern**. Das legt einen eigenen Cronjob an (täglich 4 Uhr). Standardmäßig ist er aus.
+**Chronik aufräumen.** Unter *Einstellungen → Daten → Chronik aufräumen* löschen Sie Einträge, die älter sind als die gewählte Zahl Monate (mit Bestätigung „LÖSCHEN“). Gelöscht wird nur die Chronik; die Wochenwerte der Diagramme und alle Bewertungen bleiben. Automatisch geht das unter *Einstellungen → Automatik → Chronik automatisch aufräumen*: Schalter einschalten, Monate wählen, **Speichern**. Aufgeräumt wird täglich um 4 Uhr (nur mit Systemcron). Standardmäßig ist er aus.
 
 ### Wochen- und Monatsbericht
 
@@ -76,7 +78,7 @@ Unter **Prüfbericht → Wochen- und Monatsbericht** sehen Sie, was in einer Woc
 
 Mit **Per E-Mail senden** geht der Bericht an die Empfänger der Einstellungen, mit **Drucken / als PDF speichern** erhalten Sie ein Dokument. Die E-Mail enthält die Diagramme ohne Bilder (als Balken), damit sie in jedem Mailprogramm erscheinen.
 
-**Automatisch per E-Mail.** Unter *Einstellungen → Automatik → Wochen- und Monatsbericht per E-Mail* schalten Sie ein, ob montags der Wochenbericht und am 1. des Monats der Monatsbericht gesendet wird, in welcher Darstellung und an wen (leer = Empfänger des Prüfberichts). **Speichern** legt den Cronjob an (täglich 6 Uhr, nur mit Systemcron, wie die automatische Prüfung). Jeder Versand steht danach in der Chronik. Standardmäßig ist das aus.
+**Automatisch per E-Mail.** Unter *Einstellungen → Automatik → Wochen- und Monatsbericht per E-Mail* schalten Sie ein, ob montags der Wochenbericht und am 1. des Monats der Monatsbericht gesendet wird, in welcher Darstellung und an wen (leer = Empfänger des Prüfberichts). Gesendet wird um 6 Uhr (nur mit Systemcron, wie die automatische Prüfung). Jeder Versand steht danach in der Chronik. Standardmäßig ist das aus.
 
 ## 5. Genaue Prüfung (axe-core und Sa11y)
 
@@ -378,8 +380,7 @@ curl -X POST -H "Authorization: Bearer IHR_TOKEN" --data-binary @bitv-sicherung.
 
 | Antwort | Bedeutung |
 |---|---|
-| `401` mit `{"error":"Authorization failed"}` | Das Token fehlt, ist falsch oder abgelaufen. |
-| `401` mit `{"error":"Authorization failed","required_scope":"bitv/steps"}` | Das Token ist gültig, hat aber das Recht `bitv/steps` nicht. Ergänzen Sie es im Backend unter **API → Token**. |
+| `401` mit `{"error":"Authorization failed"}` | Das Token fehlt, ist falsch oder abgelaufen, oder ihm fehlt das nötige Recht (zum Beispiel `bitv/steps`). Rechte ergänzen Sie im Backend unter **API → Token**. |
 | `400` bei `import` | Die Datei ist kein gültiges JSON oder keine Sicherung dieses AddOns. |
 | `413` bei `import` | Die Sicherung ist größer als 5 MB. |
 | `500` | Etwas ist serverseitig schiefgegangen. Näheres steht im System-Log von REDAXO (Backend → System → Log). |
@@ -416,7 +417,7 @@ Alte Ergebnisse der Genauen Prüfung (Browser) zählen nicht mehr mit, sobald di
 
 ### Medien direkt in der Liste bearbeiten
 
-Unter **Website → Medien** sind Titel und Alt-Text Eingabefelder. Änderungen werden automatisch in den Medienpool gespeichert (Alt-Feld wie in den Einstellungen gewählt, Standard `med_description`), ebenso „Dekoratives Bild“. Es gelten die Rechte des Medienpools: Admins oder Benutzer mit Recht für die Kategorie der Datei. Ein Klick auf den Dateinamen öffnet den Medienpool im Fenster; nach dem Schließen lädt die Liste neu. Der Befund einer Zeile wird nach dem Speichern nachgeführt.
+Unter **Website → Medien** sind Titel und Alt-Text Eingabefelder. Änderungen werden automatisch in den Medienpool gespeichert (Alt-Feld wie in den Einstellungen gewählt, Standard `meta_alt`), ebenso „Dekoratives Bild“. Es gelten die Rechte des Medienpools: Admins oder Benutzer mit Recht für die Kategorie der Datei. Ein Klick auf den Dateinamen öffnet den Medienpool im Fenster; nach dem Schließen lädt die Liste neu. Der Befund einer Zeile wird nach dem Speichern nachgeführt.
 
 ## 10. Mehrsprachige Websites
 
@@ -439,6 +440,6 @@ Hat die Website mehr als eine Sprache, ist **jede Sprache ein eigener Prüfstand
 - Der Stand der Einzelprüfung je Artikel steht in der Tabelle `bitv_test_rescan`.
 - Läufe legen ihren Zwischenstand als `run_<id>.json` (und eine `.lock`-Datei) im Datenordner des AddOns ab; die Dateien beendeter Läufe werden aufgeräumt, die Deinstallation löscht den Ordner.
 - Die Spalte in der Strukturverwaltung wird nachträglich in das HTML der Strukturseite eingefügt (`OUTPUT_FILTER`). Ändert sich diese Seite in einem größeren REDAXO-Update, muss die Spalte gegebenenfalls nachgezogen werden.
-- Eigener Code mit den alten Klassennamen (global wie `BitvDeclaration::html()` oder im früheren Namensraum `Getaweb\BitvTest`) läuft weiter (Autoloader-Alias); neu bitte `\FriendsOfRedaxo\BitvTest\BitvDeclaration` schreiben.
-- Tests ohne weitere Abhängigkeiten: `php redaxo/src/addons/bitv_test/tests/run.php`.
+- Die alten Klassennamen (`BitvDeclaration` ohne Namensraum und `Getaweb\BitvTest`) gibt es nicht mehr. Eigener Code schreibt `\FriendsOfRedaxo\BitvTest\BitvDeclaration`.
+- Tests ohne weitere Abhängigkeiten: `php tests/run.php` im Ordner des AddOns.
 - Der Verlauf speichert je Tag einen Stand (Erfüllungsgrad und Fehlerzahl) für die Entwicklungsansicht im Prüfbericht.

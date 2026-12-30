@@ -13,7 +13,7 @@ use FriendsOfRedaxo\BitvTest\BitvSettings;
 require __DIR__ . '/settings._common.php';
 ?>
 <div class="bitv-ui">
-<form action="<?= BitvService::pageUrl() ?>" method="post">
+<form action="<?= $e(BitvService::pageUrl()) ?>" method="post">
 <?= $csrf->getHiddenField() ?>
 <fieldset class="ui-sets" <?= $dis ?>>
     <section class="ui-fs">
@@ -33,7 +33,7 @@ require __DIR__ . '/settings._common.php';
         </details>
         <p class="ui-hint">Status: <?= BitvBrowser::sa11yInstalled() ? '<span class="ui-chip ui-chip--ok">FOR Sa11y installiert</span> ' . (BitvBrowser::sa11yAutoInject() ? 'Automatische Einbindung im Frontend ist eingeschaltet.' : '<strong>Achtung:</strong> „Automatisch einbinden“ ist in FOR Sa11y aus; ohne Einbindung im Frontend (oder im Template) kommen keine Ergebnisse.') : '<span class="ui-chip">FOR Sa11y nicht installiert</span> Sie können Sa11y auch auf anderem Weg einbinden; das Ereignis „sa11y-check-complete“ genügt.' ?></p>
     </section>
-    <?= $sSave([['save_browser', 'Speichern', 'btn-save', '']]) ?>
+    <?= $sSave([['save_browser', 'Speichern', 'primary', '']]) ?>
 </fieldset>
 </form>
 </div>

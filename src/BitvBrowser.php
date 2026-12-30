@@ -7,14 +7,20 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_addon;
-use rex_backend_login;
-use rex_clang;
-use rex_csrf_token;
-use rex_response;
-use rex_sql;
-use rex_yrewrite;
+use Redaxo\Core\Addon\Addon;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Security\BackendLogin;
+use Redaxo\Core\Security\CsrfToken;
+
+use function array_slice;
+use function count;
+use function in_array;
+use function is_array;
+use function Redaxo\Core\View\escape;
 
 final class BitvBrowser
 {
@@ -190,7 +196,7 @@ final class BitvBrowser
     /** Bindet FOR Sa11y sich selbst im Frontend ein (Einstellung „Automatisch einbinden“)? Ohne Einbindung kommen keine Ergebnisse der Genauen Prüfung. */
     public static function sa11yAutoInject(): bool
     {
-        return self::sa11yInstalled() && 1 === (int) rex_addon::get('for_sa11y')->getConfig('auto_inject', 0);
+        return self::sa11yInstalled() && 1 === (int) Addon::get('for_sa11y')?->getConfig('auto_inject', 0);
     }
 
     /**
@@ -199,12 +205,12 @@ final class BitvBrowser
      */
     public static function sa11yDeveloperChecks(): bool
     {
-        return self::sa11yInstalled() && 1 === (int) rex_addon::get('for_sa11y')->getConfig('developer_plugin', 0);
+        return self::sa11yInstalled() && 1 === (int) Addon::get('for_sa11y')?->getConfig('developer_plugin', 0);
     }
 
     public static function sa11yInstalled(): bool
     {
-        return rex_addon::exists('for_sa11y') && rex_addon::get('for_sa11y')->isAvailable();
+        return Addon::exists('for_sa11y'); // installierte AddOns sind in REDAXO 6 immer aktiv
     }
 
     /** @return array{0:?string,1:string} */
@@ -225,8 +231,8 @@ final class BitvBrowser
     private static function allowed(): bool
     {
         // Im Frontend ist der Backend-Benutzer nicht automatisch geladen; ohne Anmelde-Cookie passiert hier nichts
-        $user = rex_backend_login::createUser();
-        return $user && ($user->isAdmin() || $user->hasPerm('bitv_test[frontend]'));
+        $user = BackendLogin::createUser();
+        return $user && ($user->admin || $user->hasPerm('bitv_test[frontend]'));
     }
 
     /** Script-Tag für das Frontend: nur für angemeldete Backend-Benutzer mit Recht, wenn aktiviert. */
@@ -235,23 +241,38 @@ final class BitvBrowser
         if (!BitvSettings::get('browser_collect') || !self::allowed() || !str_contains($html, '</body>')) {
             return $html;
         }
-        $addon = rex_addon::get('bitv_test');
+        $nonce = ' nonce="' . Response::getNonce() . '"'; // für Websites mit Content-Security-Policy
         // axe-core läuft im Browser der prüfenden Person (keine Anforderung an den Server); Sprache und auszuschließende Bereiche geben wir mit
         $axe = BitvSettings::get('axe_collect')
-            ? ' data-axe="' . rex_escape($addon->getAssetsUrl('axe.min.js')) . '" data-axe-locale="' . rex_escape($addon->getAssetsUrl('axe-de.json')) . '" data-axe-exclude="' . rex_escape(implode(',', BitvSettings::lines('exclude_selectors'))) . '"'
+            ? ' data-axe="' . escape(self::assetUrl('axe.min.js')) . '" data-axe-locale="' . escape(self::assetUrl('axe-de.json')) . '" data-axe-exclude="' . escape(implode(',', BitvSettings::lines('exclude_selectors'))) . '"'
             : '';
-        $tag = '<script src="' . rex_escape($addon->getAssetsUrl('bitv_collect.js')) . '" data-token="' . rex_escape(rex_csrf_token::factory('bitv_collect')->getValue()) . '"' . $axe . (BitvSettings::get('collect_passive') ? ' data-passive="1"' : '') . '></script>';
-        if (PHP_SESSION_ACTIVE === session_status()) {
-            session_write_close(); // Sitzungssperre früh freigeben, damit parallele Anfragen nicht warten
-        }
-        if ('' !== rex_get('bitv_run', 'string', '')) {
+        $tag = '<script' . $nonce . ' src="' . escape(self::assetUrl('bitv_collect.js')) . '" data-token="' . escape(CsrfToken::factory('bitv_collect')->getValue()) . '"' . $axe . (BitvSettings::get('collect_passive') ? ' data-passive="1"' : '') . '></script>';
+        self::closeSession(); // Sitzungssperre früh freigeben, damit parallele Anfragen nicht warten
+        if ('' !== Request::get('bitv_run', 'string', '')) {
             // Sammellauf: den Link-Checker von Sa11y weglassen, er löst sonst je Seite viele Serveranfragen aus (blockiert kleine Server)
             $html = preg_replace(['~<div id="sa11y-lc-config"[^>]*></div>~i', '~<script[^>]*sa11y-linkchecker[^>]*></script>~i'], '', $html) ?? $html;
             // Die Einstellung „Developer-Prüfungen“ muss stehen, bevor Sa11y sie liest: das kleine Skript steht deshalb im <head>
-            $early = '<script src="' . rex_escape(rex_addon::get('bitv_test')->getAssetsUrl('bitv_early.js')) . '"></script>';
+            $early = '<script' . $nonce . ' src="' . escape(self::assetUrl('bitv_early.js')) . '"></script>';
             $html = preg_replace('~<head([^>]*)>~i', '<head$1>' . $early, $html, 1) ?? $html;
         }
         return preg_replace('~</body>~i', $tag . '</body>', $html, 1) ?? $html;
+    }
+
+    private static function closeSession(): void
+    {
+        if (Core::hasRequest() && Core::getRequest()->hasSession() && Core::getRequest()->getSession()->isStarted()) {
+            Core::getRequest()->getSession()->save();
+        }
+    }
+
+    /**
+     * Adresse einer Datei des AddOns ab dem Wurzelpfad. Der Kern liefert im Frontend relative Adressen („./assets/…“), die auf
+     * Unterseiten ohne <base> ins Leere gingen.
+     */
+    private static function assetUrl(string $file): string
+    {
+        $base = Core::hasRequest() ? Core::getRequest()->getBasePath() : '';
+        return rtrim($base, '/') . '/' . (string) preg_replace('~^(?:\./|/)+~', '', BitvTestAddon::instance()->getAssetsUrl($file));
     }
 
     /**
@@ -271,12 +292,10 @@ final class BitvBrowser
         }
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         $hosts = [];
-        if (class_exists('rex_yrewrite')) {
-            foreach (rex_yrewrite::getDomains() as $d) {
-                $hosts[strtolower((string) parse_url($d->getUrl(), PHP_URL_HOST))] = true;
-            }
+        foreach (BitvTools::siteUrls() ?: array_filter([(string) BitvTools::baseUrl()]) as $siteUrl) {
+            $hosts[strtolower((string) parse_url($siteUrl, PHP_URL_HOST))] = true;
         }
-        if ('' === $host || ($hosts && !isset($hosts[$host]))) {
+        if ('' === $host || !isset($hosts[$host])) {
             return ['host', []];
         }
         $items = array_slice($items, 0, 200);
@@ -289,36 +308,34 @@ final class BitvBrowser
     /** Nimmt die Ergebnisse einer Seite entgegen (POST aus bitv_collect.js), antwortet mit JSON und beendet die Anfrage. */
     public static function handle(): never
     {
-        $out = static function (array $data, int $status = 200): never {
-            rex_response::cleanOutputBuffers();
-            rex_response::setStatus((string) $status);
-            rex_response::sendContent(json_encode($data), 'application/json');
+        $out = static function (array $data, string $status = Response::HTTP_OK): never {
+            Response::cleanOutputBuffers();
+            Response::setStatus($status);
+            Response::sendContent((string) json_encode($data), 'application/json');
             exit;
         };
         if (!BitvSettings::get('browser_collect') || !self::allowed()) {
-            $out(['ok' => false, 'error' => 'not allowed'], 403);
+            $out(['ok' => false, 'error' => 'not allowed'], Response::HTTP_FORBIDDEN);
         }
         // Ergebnisse nimmt nur der Sammellauf (?bitv_run=1) entgegen; normale Seitenaufrufe von Redakteuren überschreiben nichts
-        if (!BitvSettings::get('collect_passive') && '' === rex_get('bitv_run', 'string', '')) {
-            $out(['ok' => false, 'error' => 'collect only in run'], 409);
+        if (!BitvSettings::get('collect_passive') && '' === Request::get('bitv_run', 'string', '')) {
+            $out(['ok' => false, 'error' => 'collect only in run'], '409 Conflict');
         }
-        if (!rex_csrf_token::factory('bitv_collect')->isValid()) {
-            $out(['ok' => false, 'error' => 'csrf'], 403);
+        if (!CsrfToken::factory('bitv_collect')->isValid()) {
+            $out(['ok' => false, 'error' => 'csrf'], Response::HTTP_FORBIDDEN);
         }
-        if (PHP_SESSION_ACTIVE === session_status()) {
-            session_write_close();
-        }
-        $url = (string) rex_post('url', 'string', '');
-        $items = json_decode((string) rex_post('items', 'string', '[]'), true);
-        $source = 'axe' === rex_post('source', 'string', 'sa11y') ? 'axe' : 'sa11y';
+        self::closeSession();
+        $url = (string) Request::post('url', 'string', '');
+        $items = json_decode((string) Request::post('items', 'string', '[]'), true);
+        $source = 'axe' === Request::post('source', 'string', 'sa11y') ? 'axe' : 'sa11y';
         [$error, $items] = self::validate($url, is_array($items) ? $items : [], $source);
         if (null !== $error) {
-            $out(['ok' => false, 'error' => $error], 400);
+            $out(['ok' => false, 'error' => $error], Response::HTTP_BAD_REQUEST);
         }
         // Sprache der geprüften Seite (Frontend-Sprache dieser Anfrage als Rückfall); nur für Sprachen mit Berechtigung
-        $pageClang = self::clangOfUrl($url, (int) rex_clang::getCurrentId());
+        $pageClang = self::clangOfUrl($url, (int) Language::getCurrentId());
         if (!in_array($pageClang, BitvService::allowedClangs(), true)) {
-            $out(['ok' => false, 'error' => 'language not allowed'], 403);
+            $out(['ok' => false, 'error' => 'language not allowed'], Response::HTTP_FORBIDDEN);
         }
         self::store($url, $items, $source, $pageClang);
         $out(['ok' => true]);
@@ -328,15 +345,16 @@ final class BitvBrowser
      * @param list<array<string,mixed>> $items test, type (error|warning), message, selector
      * @param string $source 'sa11y' oder 'axe': ersetzt nur die Ergebnisse dieser Quelle, die der anderen Quelle bleiben
      * @param int|null $clang Sprache der Seite; ohne Angabe aus der Adresse ermittelt (clangOfUrl)
+     *
+     * @return int Zahl der gespeicherten Befunde
      */
-    /** @return int Zahl der gespeicherten Befunde */
     public static function store(string $url, array $items, string $source = 'sa11y', ?int $clang = null): int
     {
         $clang ??= self::clangOfUrl($url);
-        $del = rex_sql::factory();
-        $del->setQuery('DELETE FROM ' . rex::getTable('bitv_test_browser') . ' WHERE url = :u AND ' . ('axe' === $source ? "test LIKE 'axe:%'" : "test NOT LIKE 'axe:%'"), ['u' => $url]);
+        $del = Sql::factory();
+        $del->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . ' WHERE url = :u AND ' . ('axe' === $source ? "test LIKE 'axe:%'" : "test NOT LIKE 'axe:%'"), ['u' => $url]);
         $rows = [];
-        $hasMarker = (bool) rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_browser') . " WHERE url = :u AND test = '_checked' LIMIT 1", ['u' => $url]);
+        $hasMarker = (bool) Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . " WHERE url = :u AND test = '_checked' LIMIT 1", ['u' => $url]);
         if (!$hasMarker) {
             $rows[] = ['_checked', 'info', '', '', ''];
         }
@@ -349,16 +367,16 @@ final class BitvBrowser
         }
         $stored = count($rows) - ($hasMarker ? 0 : 1);
         foreach ($rows as [$test, $sev, $msg, $sel, $snip]) {
-            $ins = rex_sql::factory();
-            $ins->setTable(rex::getTable('bitv_test_browser'));
+            $ins = Sql::factory();
+            $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_browser');
             $ins->setValue('url', mb_substr($url, 0, 500));
             $ins->setValue('test', $test);
             $ins->setValue('severity', $sev);
             $ins->setValue('message', $msg);
             $ins->setValue('selector', $sel);
             $ins->setValue('snippet', $snip);
-            $ins->setValue('checked_at', rex_sql::datetime());
-            $ins->setValue('checked_by', rex::getUser()?->getLogin());
+            $ins->setValue('checked_at', Sql::datetime());
+            $ins->setValue('checked_by', Core::getUser()?->login);
             $ins->setValue('clang_id', $clang);
             $ins->insert();
         }
@@ -374,9 +392,9 @@ final class BitvBrowser
     public static function all(?string $onlyUrl = null, bool $withDuplicates = false): array
     {
         $out = [];
-        $sql = 'SELECT url, test, severity, message, selector, snippet, checked_at checked_raw FROM ' . rex::getTable('bitv_test_browser')
+        $sql = 'SELECT url, test, severity, message, selector, snippet, checked_at checked_raw FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser'
             . (null !== $onlyUrl ? ' WHERE url = :u' : '') . " ORDER BY (severity = 'error') DESC, id";
-        $rows = rex_sql::factory()->getArray($sql, null !== $onlyUrl ? ['u' => $onlyUrl] : []);
+        $rows = Sql::factory()->getArray($sql, null !== $onlyUrl ? ['u' => $onlyUrl] : []);
         if ($rows && !$withDuplicates) {
             $rows = BitvDedupe::split($rows, self::latestServerFindings($onlyUrl))['rest'];
         }
@@ -399,9 +417,9 @@ final class BitvBrowser
      */
     private static function latestServerFindings(?string $onlyUrl): array
     {
-        $p = rex::getTable('bitv_test_pages');
-        return rex_sql::factory()->getArray(
-            'SELECT f.url, f.rule, f.severity, f.snippet FROM ' . rex::getTable('bitv_test_findings') . " f JOIN $p p ON p.url = f.url AND p.scan_id = f.scan_id"
+        $p = Core::TABLE_PREFIX . 'bitv_test_pages';
+        return Sql::factory()->getArray(
+            'SELECT f.url, f.rule, f.severity, f.snippet FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . " f JOIN $p p ON p.url = f.url AND p.scan_id = f.scan_id"
             . " JOIN (SELECT MAX(id) mid FROM $p" . (null !== $onlyUrl ? ' WHERE url = :u' : '') . " GROUP BY url) m ON m.mid = p.id WHERE f.severity IN ('error', 'warning') ORDER BY f.id",
             null !== $onlyUrl ? ['u' => $onlyUrl] : [],
         );
@@ -412,19 +430,19 @@ final class BitvBrowser
      */
     public static function clangOfUrl(string $url, ?int $fallback = null): int
     {
-        $c = rex_sql::factory()->getArray('SELECT clang_id FROM ' . rex::getTable('bitv_test_pages') . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['clang_id'] ?? null;
-        if (null !== $c && rex_clang::exists((int) $c)) {
+        $c = Sql::factory()->getArray('SELECT clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['clang_id'] ?? null;
+        if (null !== $c && Language::exists((int) $c)) {
             return (int) $c;
         }
         $first = strtolower((string) strtok(trim((string) parse_url($url, PHP_URL_PATH), '/'), '/'));
         if ('' !== $first && BitvService::isMultilingual()) {
-            foreach (rex_clang::getAll() as $cl) {
-                if (strtolower((string) $cl->getCode()) === $first) {
-                    return (int) $cl->getId();
+            foreach (Language::getAll() as $cl) {
+                if (strtolower((string) $cl->code) === $first) {
+                    return (int) $cl->id;
                 }
             }
         }
-        return null !== $fallback && rex_clang::exists($fallback) ? $fallback : BitvService::clang();
+        return null !== $fallback && Language::exists($fallback) ? $fallback : BitvService::clang();
     }
 
     /**
@@ -444,7 +462,7 @@ final class BitvBrowser
     public static function summary(?int $clang = null): array
     {
         [$cw, $cp] = self::clangFilter($clang);
-        $r = rex_sql::factory()->getArray('SELECT COUNT(DISTINCT url) p, SUM(severity = \'error\') e, SUM(severity = \'warning\') w FROM ' . rex::getTable('bitv_test_browser') . ('' !== $cw ? ' WHERE 1=1' . $cw : ''), $cp)[0] ?? [];
+        $r = Sql::factory()->getArray('SELECT COUNT(DISTINCT url) p, SUM(severity = \'error\') e, SUM(severity = \'warning\') w FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . ('' !== $cw ? ' WHERE 1=1' . $cw : ''), $cp)[0] ?? [];
         return ['pages' => (int) ($r['p'] ?? 0), 'errors' => (int) ($r['e'] ?? 0), 'warnings' => (int) ($r['w'] ?? 0)];
     }
 
@@ -457,7 +475,7 @@ final class BitvBrowser
     {
         $out = [];
         [$cw, $cp] = self::clangFilter($clang);
-        foreach (rex_sql::factory()->getArray('SELECT test, severity, COUNT(*) n, COUNT(DISTINCT url) pages FROM ' . rex::getTable('bitv_test_browser') . " WHERE test <> '_checked'" . $cw . " GROUP BY test, severity ORDER BY (severity = 'error') DESC, n DESC LIMIT " . max(1, $limit), $cp) as $r) {
+        foreach (Sql::factory()->getArray('SELECT test, severity, COUNT(*) n, COUNT(DISTINCT url) pages FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . " WHERE test <> '_checked'" . $cw . " GROUP BY test, severity ORDER BY (severity = 'error') DESC, n DESC LIMIT " . max(1, $limit), $cp) as $r) {
             [$step, $title] = self::describe((string) $r['test']);
             $out[] = ['test' => $r['test'], 'title' => $title, 'step' => $step, 'severity' => $r['severity'], 'n' => (int) $r['n'], 'pages' => (int) $r['pages']];
         }
@@ -473,8 +491,8 @@ final class BitvBrowser
     {
         $out = [];
         [$cw, $cp] = self::clangFilter($clang);
-        $where = "test <> '_checked'" . (in_array($severity, ['error', 'warning'], true) ? ' AND severity = ' . rex_sql::factory()->escape($severity) : '') . $cw;
-        foreach (rex_sql::factory()->getArray('SELECT url, test, severity, message, selector, snippet, clang_id FROM ' . rex::getTable('bitv_test_browser') . ' WHERE ' . $where . " ORDER BY (severity = 'error') DESC, test, url LIMIT " . max(1, $limit), $cp) as $r) {
+        $where = "test <> '_checked'" . (in_array($severity, ['error', 'warning'], true) ? ' AND severity = ' . Sql::factory()->escape($severity) : '') . $cw;
+        foreach (Sql::factory()->getArray('SELECT url, test, severity, message, selector, snippet, clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . ' WHERE ' . $where . " ORDER BY (severity = 'error') DESC, test, url LIMIT " . max(1, $limit), $cp) as $r) {
             [$st, $title] = self::describe((string) $r['test']);
             if ('' !== $step && $st !== $step) {
                 continue;

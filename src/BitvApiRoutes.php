@@ -9,18 +9,31 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use FriendsOfRedaxo\Api\Auth\BearerAuth;
-use FriendsOfRedaxo\Api\RouteCollection;
-use FriendsOfRedaxo\Api\RoutePackage;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Http\Response as CoreResponse;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Log\Logger;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Route;
 use Throwable;
-use rex;
-use rex_addon;
-use rex_clang;
-use rex_logger;
-use rex_sql;
+use Yakamara\Api\Auth\BearerAuth;
+use Yakamara\Api\RouteCollection;
+use Yakamara\Api\RoutePackage;
+
+use function array_key_exists;
+use function count;
+use function is_array;
+use function is_string;
+use function strlen;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const JSON_UNESCAPED_UNICODE;
 
 final class BitvApiRoutes extends RoutePackage
 {
@@ -32,7 +45,7 @@ final class BitvApiRoutes extends RoutePackage
                 new Route($path, ['_controller' => self::class . '::' . $method, 'query' => $query], [], [], '', [], ['GET']),
                 $description,
                 null,
-                new BearerAuth(true, $sharedScope),
+                new BearerAuth($sharedScope),
                 ['bitv'],
             );
         };
@@ -49,22 +62,22 @@ final class BitvApiRoutes extends RoutePackage
             'severity' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'error, warning oder info'],
             'step' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'Prüfschritt, z. B. 9.1.1.1b'],
             'url' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'genaue Seitenadresse'],
-            'page' => ['type' => 'int', 'required' => false, 'default' => 1],
-            'per_page' => ['type' => 'int', 'required' => false, 'default' => 100],
+            'page' => ['type' => 'integer', 'required' => false, 'default' => 1],
+            'per_page' => ['type' => 'integer', 'required' => false, 'default' => 100],
         ]);
         $get('bitv/events', 'bitv/events', 'events', 'Prüfchronik: Läufe, Einzelprüfungen, Seitenänderungen und Bewertungen, neueste zuerst (format=json oder csv; Filter type, article, from, to, q; clang auch all)', [
             'format' => $format('json', 'json oder csv'),
             'clang' => $clang(true),
             'type' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'scan, check, changed, rating oder report'],
-            'article' => ['type' => 'int', 'required' => false, 'default' => 0, 'description' => 'Artikel-ID'],
+            'article' => ['type' => 'integer', 'required' => false, 'default' => 0, 'description' => 'Artikel-ID'],
             'from' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'ab Datum (JJJJ-MM-TT)'],
             'to' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'bis Datum (JJJJ-MM-TT)'],
             'q' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'Suchtext in Adresse, Benutzer und Angaben'],
-            'page' => ['type' => 'int', 'required' => false, 'default' => 1],
-            'per_page' => ['type' => 'int', 'required' => false, 'default' => 100],
+            'page' => ['type' => 'integer', 'required' => false, 'default' => 1],
+            'per_page' => ['type' => 'integer', 'required' => false, 'default' => 100],
         ]);
         $get('bitv/events/weekly', 'bitv/events/weekly', 'eventsWeekly', 'Wochenwerte der Chronik: Fehler, Hinweise und Erfüllungsgrad am Ende jeder Woche sowie Zahl der Ereignisse je Art', [
-            'weeks' => ['type' => 'int', 'required' => false, 'default' => 12, 'description' => 'Zahl der Wochen (2 bis 52)'],
+            'weeks' => ['type' => 'integer', 'required' => false, 'default' => 12, 'description' => 'Zahl der Wochen (2 bis 52)'],
             'clang' => $clang(),
         ], 'bitv/events');
         $get('bitv/reports', 'bitv/reports', 'periodReport', 'Wochen- oder Monatsbericht als JSON (Zahlen) oder fertiges HTML-Blatt (format=html; mode=customer für Kunden, internal mit Einzelheiten)', [
@@ -75,7 +88,7 @@ final class BitvApiRoutes extends RoutePackage
             'clang' => $clang(),
         ]);
         $get('bitv/urls', 'bitv/urls', 'urls', 'Seitenliste, die das AddOn selbst prüfen würde (mit Ausschlüssen, Offline-Regel und Sprache), je Seite Zeitpunkt der letzten Genauen Prüfung und ob die Seite seitdem geändert wurde. Für externe Prüfer.', [
-            'only_changed' => ['type' => 'int', 'required' => false, 'default' => 0, 'description' => '1 = nur Seiten ohne Ergebnis der Genauen Prüfung oder seitdem geändert'],
+            'only_changed' => ['type' => 'integer', 'required' => false, 'default' => 0, 'description' => '1 = nur Seiten ohne Ergebnis der Genauen Prüfung oder seitdem geändert'],
             'clang' => $clang(true),
         ], 'bitv/status');
         $get('bitv/export', 'bitv/export', 'export', 'Sicherung der Bewertungen, des Verlaufs, der Medienbewertungen, der Erklärung und der Einstellungen als JSON (für DEV → LIVE oder als Backup), je Sprache', ['clang' => $clang()]);
@@ -83,7 +96,7 @@ final class BitvApiRoutes extends RoutePackage
             'bitv/import',
             new Route('bitv/import', ['_controller' => self::class . '::import', 'query' => [
                 'clang' => ['type' => 'string', 'required' => false, 'default' => '', 'description' => 'Zielsprache: ID oder Kürzel; leer = Sprache der Sicherung (clang_code), sonst Hauptsprache'],
-                'config' => ['type' => 'int', 'required' => false, 'default' => 0, 'description' => '1 = Erklärung und Einstellungen mit übernehmen (Standard: nur Bewertungen, Verlauf, Medien)'],
+                'config' => ['type' => 'integer', 'required' => false, 'default' => 0, 'description' => '1 = Erklärung und Einstellungen mit übernehmen (Standard: nur Bewertungen, Verlauf, Medien)'],
             ]], [], [], '', [], ['POST']),
             'Sicherung übernehmen (JSON im Request-Body, Format von bitv/export). Ersetzt die vorhandenen Bewertungen, den Verlauf und die Medienbewertungen.',
             null,
@@ -118,8 +131,20 @@ final class BitvApiRoutes extends RoutePackage
     {
         $r = new JsonResponse($data, $status, [], false);
         $r->setEncodingOptions(JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-        $r->headers->set('Cache-Control', 'no-store');
+        self::noStore();
         return $r;
+    }
+
+    private static function html(string $html): Response
+    {
+        self::noStore();
+        return new Response($html, 200, ['Content-Type' => 'text/html; charset=utf-8', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /** Das AddOn „api“ übernimmt Cache-Control nicht aus der Antwort, deshalb direkt über den Core senden. */
+    private static function noStore(): void
+    {
+        CoreResponse::sendCacheControl('no-store');
     }
 
     private static function csv(string $filename, array $header, array $rows): Response
@@ -135,8 +160,8 @@ final class BitvApiRoutes extends RoutePackage
         rewind($out);
         $body = (string) stream_get_contents($out);
         fclose($out);
-        \rex_response::setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"'); // das api-AddOn übernimmt Kopfzeilen der Response nicht
-        return new Response($body, 200, ['Content-Type' => 'text/csv; charset=utf-8', 'Content-Disposition' => 'attachment; filename="' . $filename . '"', 'Cache-Control' => 'no-store']);
+        self::noStore();
+        return new Response($body, 200, ['Content-Type' => 'text/csv; charset=utf-8', 'Content-Disposition' => 'attachment; filename="' . $filename . '"']);
     }
 
     /**
@@ -147,7 +172,7 @@ final class BitvApiRoutes extends RoutePackage
      */
     private static function inClang(callable $fn, bool $allowAll = false): Response
     {
-        $raw = trim((string) rex_get('clang', 'string', ''));
+        $raw = trim((string) Request::get('clang', 'string', ''));
         $all = false;
         $c = null;
         if ('' === $raw) {
@@ -156,19 +181,19 @@ final class BitvApiRoutes extends RoutePackage
             $all = true;
             $c = BitvService::mainClang();
         } elseif (ctype_digit($raw)) {
-            $c = rex_clang::exists((int) $raw) ? (int) $raw : null;
+            $c = Language::exists((int) $raw) ? (int) $raw : null;
         } else {
-            foreach (rex_clang::getAll() as $cl) {
-                if (strtolower((string) $cl->getCode()) === strtolower($raw)) {
-                    $c = (int) $cl->getId();
+            foreach (Language::getAll() as $cl) {
+                if (strtolower((string) $cl->code) === strtolower($raw)) {
+                    $c = (int) $cl->id;
                     break;
                 }
             }
         }
         if (null === $c || ($all && !$allowAll)) {
             $allowed = [];
-            foreach (rex_clang::getAll() as $cl) {
-                $allowed[] = ['id' => (int) $cl->getId(), 'code' => (string) $cl->getCode()];
+            foreach (Language::getAll() as $cl) {
+                $allowed[] = ['id' => (int) $cl->id, 'code' => (string) $cl->code];
             }
             return self::json(['error' => $all ? 'clang=all ist bei dieser Route nicht möglich' : 'invalid clang (ID oder Kürzel der Sprache)', 'allowed' => $allowAll ? array_merge(['all'], array_column($allowed, 'code')) : array_column($allowed, 'code'), 'languages' => $allowed], 400);
         }
@@ -178,10 +203,10 @@ final class BitvApiRoutes extends RoutePackage
     /** Sprachangabe für meta: nur bei mehrsprachigen Websites und ausdrücklich gesetztem Parameter (einsprachige Antworten bleiben unverändert). */
     private static function langMeta(?int $clang): array
     {
-        if (!BitvService::isMultilingual() || '' === trim((string) rex_get('clang', 'string', ''))) {
+        if (!BitvService::isMultilingual() || '' === trim((string) Request::get('clang', 'string', ''))) {
             return [];
         }
-        return ['clang' => null === $clang ? 'all' : (string) rex_clang::get($clang)?->getCode()];
+        return ['clang' => null === $clang ? 'all' : (string) Language::get($clang)?->code];
     }
 
     /** @return array<string,mixed> */
@@ -195,14 +220,14 @@ final class BitvApiRoutes extends RoutePackage
         $scan = $d['scan'];
         $languages = [];
         if (BitvService::isMultilingual()) {
-            foreach (rex_clang::getAll() as $cl) {
-                $languages[] = ['id' => (int) $cl->getId(), 'code' => (string) $cl->getCode(), 'name' => (string) $cl->getName()];
+            foreach (Language::getAll() as $cl) {
+                $languages[] = ['id' => (int) $cl->id, 'code' => (string) $cl->code, 'name' => (string) $cl->name];
             }
         }
         return [
             'generated_at' => date('c'),
-            'addon_version' => rex_addon::get('bitv_test')->getVersion(),
-            'site' => rex::getServerName(),
+            'addon_version' => BitvTestAddon::instance()->getVersion(),
+            'site' => BitvTools::siteName(),
             'profile' => BitvSettings::get('profile'),
             'levels' => BitvSettings::list('levels'),
             'overall' => $d['overall'],
@@ -220,7 +245,7 @@ final class BitvApiRoutes extends RoutePackage
             ] : null,
             'browser' => BitvBrowser::summary($clang),
             'limits' => 'Der Erfüllungsgrad bildet nur die erfassten Prüfschritte ab. Automatische Prüfungen erkennen Teilaspekte und ersetzen die manuelle Prüfung nicht. Keine Aussage zur Konformität mit BITV 2.0, WCAG oder EN 301 549.',
-        ] + ($languages ? ['clang' => ['id' => $clang, 'code' => (string) rex_clang::get($clang)?->getCode()], 'languages' => $languages] : []);
+        ] + ($languages ? ['clang' => ['id' => $clang, 'code' => (string) Language::get($clang)?->code], 'languages' => $languages] : []);
     }
 
     public static function status(array $Parameter): Response
@@ -235,13 +260,9 @@ final class BitvApiRoutes extends RoutePackage
 
     private static function reportFor(int $c): Response
     {
-        $format = rex_get('format', 'string', 'json');
+        $format = Request::get('format', 'string', 'json');
         if ('html' === $format) {
-            // Das AddOn api übernimmt aus der Symfony-Response nur Status, Content-Type und Inhalt; Sicherheitskopfzeilen deshalb über rex_response setzen
-            \rex_response::setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
-            \rex_response::setHeader('X-Content-Type-Options', 'nosniff');
-            \rex_response::setHeader('Cache-Control', 'no-store');
-            return new Response(BitvReport::html(true, null, $c), 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:", 'X-Content-Type-Options' => 'nosniff']);
+            return self::html(BitvReport::html(true, null, $c));
         }
         $d = BitvReport::data($c);
         $rules = array_map(static fn (array $r): array => [
@@ -261,7 +282,7 @@ final class BitvApiRoutes extends RoutePackage
     {
         $results = BitvService::results();
         $users = [];
-        foreach (rex_sql::factory()->getArray('SELECT id, login FROM ' . rex::getTable('user')) as $u) {
+        foreach (Sql::factory()->getArray('SELECT id, login FROM ' . Core::TABLE_PREFIX . 'user') as $u) {
             $users[(int) $u['id']] = (string) $u['login'];
         }
         $rows = [];
@@ -274,7 +295,7 @@ final class BitvApiRoutes extends RoutePackage
                 'reviewer' => $r ? ($users[(int) $r['reviewer_id']] ?? null) : null, 'review_date' => $r['review_date'] ?? null,
             ];
         }
-        if ('csv' === rex_get('format', 'string', 'json')) {
+        if ('csv' === Request::get('format', 'string', 'json')) {
             return self::csv('bitv-pruefschritte-' . date('Y-m-d') . '.csv', ['Nr.', 'WCAG', 'Stufe', 'Prinzip', 'Prüfschritt', 'geprüft', 'Bewertung', 'Punkte', 'Quelle', 'Notiz'],
                 array_map(static fn (array $r): array => [$r['number'], $r['wcag'], $r['level'], $r['principle'], $r['title'], $r['checked'] ? 'ja' : 'nein', $r['rating_label'], $r['score'], $r['source'], $r['notes']], $rows));
         }
@@ -288,8 +309,8 @@ final class BitvApiRoutes extends RoutePackage
 
     private static function eventsFor(?int $c): Response
     {
-        $f = ['type' => rex_get('type', 'string', ''), 'article' => rex_get('article', 'int', 0), 'from' => rex_get('from', 'string', ''), 'to' => rex_get('to', 'string', ''), 'q' => rex_get('q', 'string', '')];
-        $f['after_id'] = rex_get('after_id', 'int', 0); // nur Ereignisse mit größerer ID (Abfrage in Abständen)
+        $f = ['type' => Request::get('type', 'string', ''), 'article' => Request::get('article', 'int', 0), 'from' => Request::get('from', 'string', ''), 'to' => Request::get('to', 'string', ''), 'q' => Request::get('q', 'string', '')];
+        $f['after_id'] = Request::get('after_id', 'int', 0); // nur Ereignisse mit größerer ID (Abfrage in Abständen)
         // Ungültige Filter nicht still ignorieren (sonst käme „alles“ zurück)
         if ('' !== $f['type'] && !isset(BitvEvents::TYPES[$f['type']])) {
             return self::json(['error' => 'invalid type', 'allowed' => array_keys(BitvEvents::TYPES)], 400);
@@ -299,9 +320,9 @@ final class BitvApiRoutes extends RoutePackage
                 return self::json(['error' => 'invalid ' . $k . ' (YYYY-MM-DD)'], 400);
             }
         }
-        $format = rex_get('format', 'string', 'json');
-        $per = 'csv' === $format ? 5000 : max(1, min(500, rex_get('per_page', 'int', 100)));
-        $page = max(1, min(100000, rex_get('page', 'int', 1)));
+        $format = Request::get('format', 'string', 'json');
+        $per = 'csv' === $format ? 5000 : max(1, min(500, Request::get('per_page', 'int', 100)));
+        $page = max(1, min(100000, Request::get('page', 'int', 1)));
         $cl = $c ?? 0; // 0 = alle Sprachen
         $total = BitvEvents::count($f, $cl);
         $rows = BitvEvents::list($f, $per, ($page - 1) * $per, $cl);
@@ -310,7 +331,7 @@ final class BitvApiRoutes extends RoutePackage
         foreach ($rows as $r) {
             $aid = (int) $r['article_id'];
             if ($aid && !isset($names[$aid])) {
-                $names[$aid] = (string) (\rex_article::get($aid)?->getName() ?? '');
+                $names[$aid] = (string) (Article::get($aid)?->name ?? '');
             }
             $out[] = [
                 'id' => (int) $r['id'],
@@ -327,7 +348,7 @@ final class BitvApiRoutes extends RoutePackage
             if (null === $c && BitvService::isMultilingual()) { // clang=all: Sprache je Eintrag (Altbestand ohne Sprache = Hauptsprache)
                 $ec = null !== ($r['clang_id'] ?? null) ? (int) $r['clang_id'] : BitvService::mainClang();
                 $out[count($out) - 1]['clang'] = $ec;
-                $out[count($out) - 1]['clang_code'] = (string) rex_clang::get($ec)?->getCode();
+                $out[count($out) - 1]['clang_code'] = (string) Language::get($ec)?->code;
             }
         }
         if ('csv' === $format) {
@@ -346,18 +367,16 @@ final class BitvApiRoutes extends RoutePackage
     private static function periodReportFor(int $c): Response
     {
         foreach (['period' => ['week', 'month'], 'which' => ['last', 'this'], 'mode' => ['customer', 'internal'], 'format' => ['json', 'html']] as $name => $allowed) {
-            if ('' !== rex_get($name, 'string', '') && !in_array(rex_get($name, 'string', ''), $allowed, true)) {
+            if ('' !== Request::get($name, 'string', '') && !in_array(Request::get($name, 'string', ''), $allowed, true)) {
                 return self::json(['error' => 'invalid ' . $name, 'allowed' => $allowed], 400);
             }
         }
-        $kind = 'month' === rex_get('period', 'string', 'week') ? 'month' : 'week';
-        $which = 'this' === rex_get('which', 'string', 'last') ? 'this' : 'last';
-        $mode = 'internal' === rex_get('mode', 'string', 'customer') ? 'internal' : 'customer';
+        $kind = 'month' === Request::get('period', 'string', 'week') ? 'month' : 'week';
+        $which = 'this' === Request::get('which', 'string', 'last') ? 'this' : 'last';
+        $mode = 'internal' === Request::get('mode', 'string', 'customer') ? 'internal' : 'customer';
         $d = BitvPeriodReport::data(BitvPeriodReport::range($kind, $which), $c);
-        if ('html' === rex_get('format', 'string', 'json')) {
-            \rex_response::setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
-            \rex_response::setHeader('X-Content-Type-Options', 'nosniff');
-            return new Response(BitvPeriodReport::html($d, $mode), 200, ['Content-Type' => 'text/html; charset=utf-8', 'Cache-Control' => 'no-store']);
+        if ('html' === Request::get('format', 'string', 'json')) {
+            return self::html(BitvPeriodReport::html($d, $mode));
         }
         $r = $d['range'];
         $d['range'] = ['kind' => $r['kind'], 'label' => $r['label'], 'from' => date('c', $r['from']), 'to' => date('c', $r['to'])];
@@ -388,7 +407,7 @@ final class BitvApiRoutes extends RoutePackage
 
     private static function eventsWeeklyFor(int $c): Response
     {
-        $weeks = max(2, min(52, rex_get('weeks', 'int', 12)));
+        $weeks = max(2, min(52, Request::get('weeks', 'int', 12)));
         $w = BitvEvents::weekly($weeks, $c);
         $starts = BitvEvents::weekStarts($weeks);
         $rows = [];
@@ -410,22 +429,22 @@ final class BitvApiRoutes extends RoutePackage
 
     private static function findingsFor(?int $c): Response
     {
-        $langs = null === $c ? array_map('intval', rex_clang::getAllIds()) : [$c];
-        $sev = rex_get('severity', 'string', '');
+        $langs = null === $c ? array_map('intval', Language::getAllIds()) : [$c];
+        $sev = Request::get('severity', 'string', '');
         if ('' !== $sev && !in_array($sev, ['error', 'warning', 'info'], true)) {
             return self::json(['error' => 'invalid severity', 'allowed' => ['error', 'warning', 'info']], 400);
         }
-        if (1 !== preg_match('~^[0-9A-Za-z.]*$~', rex_get('step', 'string', ''))) {
+        if (1 !== preg_match('~^[0-9A-Za-z.]*$~', Request::get('step', 'string', ''))) {
             return self::json(['error' => 'invalid step (z. B. 9.1.1.1b)'], 400);
         }
-        if ('browser' === rex_get('source', 'string', '')) {
+        if ('browser' === Request::get('source', 'string', '')) {
             $rows = [];
             foreach ($langs as $l) {
-                foreach (BitvBrowser::findingRows(rex_get('severity', 'string', ''), rex_get('step', 'string', ''), 2000, $l) as $r) {
+                foreach (BitvBrowser::findingRows(Request::get('severity', 'string', ''), Request::get('step', 'string', ''), 2000, $l) as $r) {
                     unset($r['test']); // nur intern (Abgleich mit der Schnellprüfung)
                     if (null === $c && BitvService::isMultilingual()) {
                         $r['clang'] = $r['clang'] ?? $l;
-                        $r['clang_code'] = (string) rex_clang::get((int) $r['clang'])?->getCode();
+                        $r['clang_code'] = (string) Language::get((int) $r['clang'])?->code;
                     } else {
                         unset($r['clang']); // Antwort wie bisher (die Sprache steht im Parameter)
                     }
@@ -433,11 +452,11 @@ final class BitvApiRoutes extends RoutePackage
                 }
             }
             $rows = array_slice($rows, 0, 2000);
-            $url = rex_get('url', 'string', '');
+            $url = Request::get('url', 'string', '');
             if ('' !== $url) {
                 $rows = array_values(array_filter($rows, static fn (array $r): bool => $r['url'] === $url));
             }
-            if ('csv' === rex_get('format', 'string', 'json')) {
+            if ('csv' === Request::get('format', 'string', 'json')) {
                 return self::csv('bitv-browser-befunde-' . date('Y-m-d') . '.csv', ['Schweregrad', 'Befund', 'Prüfschritt', 'URL', 'Selektor', 'Meldung'],
                     array_map(static fn (array $r): array => [$r['severity'], $r['title'], $r['step'], $r['url'], $r['selector'], $r['message']], $rows));
             }
@@ -456,19 +475,19 @@ final class BitvApiRoutes extends RoutePackage
         $where = 'scan_id IN (' . implode(',', array_map('intval', $scans)) . ') AND recurring_of IS NULL';
         $params = [];
         foreach (['severity' => 'severity', 'step' => 'step_number', 'url' => 'url'] as $q => $col) {
-            $v = rex_get($q, 'string', '');
+            $v = Request::get($q, 'string', '');
             if ('' !== $v) {
                 $where .= ' AND ' . $col . ' = :' . $q;
                 $params[$q] = $v;
             }
         }
-        $format = rex_get('format', 'string', 'json');
-        $per = 'csv' === $format ? 5000 : max(1, min(500, rex_get('per_page', 'int', 100)));
-        $page = max(1, min(100000, rex_get('page', 'int', 1)));
-        $total = (int) (rex_sql::factory()->getArray('SELECT COUNT(*) c FROM ' . rex::getTable('bitv_test_findings') . ' WHERE ' . $where, $params)[0]['c'] ?? 0);
-        $rows = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_findings') . ' WHERE ' . $where . ' ORDER BY (severity = \'error\') DESC, (severity = \'warning\') DESC, url, id LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
+        $format = Request::get('format', 'string', 'json');
+        $per = 'csv' === $format ? 5000 : max(1, min(500, Request::get('per_page', 'int', 100)));
+        $page = max(1, min(100000, Request::get('page', 'int', 1)));
+        $total = (int) (Sql::factory()->getArray('SELECT COUNT(*) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE ' . $where, $params)[0]['c'] ?? 0);
+        $rows = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE ' . $where . ' ORDER BY (severity = \'error\') DESC, (severity = \'warning\') DESC, url, id LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per), $params);
         $scanLang = array_flip($scans);
-        $data = array_map(static fn (array $f): array => (null === $c && BitvService::isMultilingual() ? ['clang' => (int) ($scanLang[(int) $f['scan_id']] ?? BitvService::mainClang()), 'clang_code' => (string) rex_clang::get((int) ($scanLang[(int) $f['scan_id']] ?? BitvService::mainClang()))?->getCode()] : []) + [
+        $data = array_map(static fn (array $f): array => (null === $c && BitvService::isMultilingual() ? ['clang' => (int) ($scanLang[(int) $f['scan_id']] ?? BitvService::mainClang()), 'clang_code' => (string) Language::get((int) ($scanLang[(int) $f['scan_id']] ?? BitvService::mainClang()))?->code] : []) + [
             'severity' => $f['severity'], 'rule' => $f['rule'], 'title' => BitvScanner::RULES[$f['rule']][0] ?? $f['rule'], 'step' => $f['step_number'],
             'url' => $f['url'], 'article_id' => $f['article_id'] ? (int) $f['article_id'] : null, 'selector' => $f['selector'], 'snippet' => $f['snippet'],
             'message' => $f['message'], 'new' => (bool) $f['is_new'],
@@ -480,7 +499,7 @@ final class BitvApiRoutes extends RoutePackage
         }
         $meta = ['total' => $total, 'page' => $page, 'per_page' => $per, 'scan_id' => null === $c ? null : (int) $scan];
         if (null === $c) {
-            $meta['scan_ids'] = array_combine(array_map(static fn (int $l): string => (string) rex_clang::get($l)?->getCode(), array_keys($scans)), array_values($scans));
+            $meta['scan_ids'] = array_combine(array_map(static fn (int $l): string => (string) Language::get($l)?->code, array_keys($scans)), array_values($scans));
         }
         return self::json(['data' => $data, 'meta' => $meta + self::langMeta($c)]);
     }
@@ -493,7 +512,7 @@ final class BitvApiRoutes extends RoutePackage
     private static function scanFor(int $c): Response
     {
         $id = BitvScanner::run('api', 100, $c);
-        $row = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $id])[0] ?? [];
+        $row = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $id])[0] ?? [];
         return self::json(['scan_id' => $id, 'status' => $row['status'] ?? null, 'urls_done' => (int) ($row['urls_done'] ?? 0), 'urls_total' => (int) ($row['urls_total'] ?? 0), 'findings' => (int) ($row['findings_total'] ?? 0), 'note' => $row['note'] ?? null], 202);
     }
 
@@ -501,7 +520,7 @@ final class BitvApiRoutes extends RoutePackage
     {
         return self::inClang(static function (?int $c): Response {
             $r = self::json(BitvExport::export($c));
-            $suffix = BitvService::isMultilingual() ? '-' . strtolower((string) rex_clang::get((int) $c)?->getCode()) : '';
+            $suffix = BitvService::isMultilingual() ? '-' . strtolower((string) Language::get((int) $c)?->code) : '';
             $r->headers->set('Content-Disposition', 'attachment; filename="bitv-sicherung-' . date('Y-m-d') . $suffix . '.json"');
             return $r;
         });
@@ -510,7 +529,7 @@ final class BitvApiRoutes extends RoutePackage
     public static function import(array $Parameter): Response
     {
         // Ausdrücklicher Parameter clang gilt als Zielsprache; ohne ihn entscheidet BitvExport::import (clang_code der Datei, sonst Hauptsprache)
-        if ('' === trim((string) rex_get('clang', 'string', ''))) {
+        if ('' === trim((string) Request::get('clang', 'string', ''))) {
             return self::importFor(null);
         }
         return self::inClang(static fn (?int $c): Response => self::importFor((int) $c));
@@ -524,13 +543,13 @@ final class BitvApiRoutes extends RoutePackage
         }
         try {
             $data = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
-            $n = BitvExport::import(is_array($data) ? $data : [], 1 === rex_get('config', 'int', 0), $c);
+            $n = BitvExport::import(is_array($data) ? $data : [], 1 === Request::get('config', 'int', 0), $c);
         } catch (\JsonException) {
             return self::json(['error' => 'Die Datei ist kein gültiges JSON.'], 400);
         } catch (\InvalidArgumentException $e) {
             return self::json(['error' => $e->getMessage()], 400); // Meldung der Sicherung (z. B. unbekanntes Format, keine Bewertungen)
         } catch (Throwable $e) {
-            rex_logger::logException($e);
+            Logger::logException($e);
             return self::json(['error' => 'Die Sicherung konnte nicht übernommen werden (Näheres im Systemlog).'], 500);
         }
         return self::json(['imported' => $n]);
@@ -544,9 +563,9 @@ final class BitvApiRoutes extends RoutePackage
 
     private static function urlsFor(?int $c): Response
     {
-        $onlyChanged = 1 === rex_get('only_changed', 'int', 0);
+        $onlyChanged = 1 === Request::get('only_changed', 'int', 0);
         $checked = [];
-        foreach (rex_sql::factory()->getArray('SELECT url, MAX(checked_at) t FROM ' . rex::getTable('bitv_test_browser') . ' GROUP BY url') as $r) {
+        foreach (Sql::factory()->getArray('SELECT url, MAX(checked_at) t FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . ' GROUP BY url') as $r) {
             $checked[(string) $r['url']] = (int) strtotime((string) $r['t']);
         }
         $rows = [];
@@ -570,7 +589,7 @@ final class BitvApiRoutes extends RoutePackage
     /** Ergebnisse der Genauen Prüfung von einem externen Prüfer annehmen (gleiche Prüfungen wie beim Sammelskript im Browser). */
     public static function browserImport(array $Parameter): Response
     {
-        $given = '' !== trim((string) rex_get('clang', 'string', ''));
+        $given = '' !== trim((string) Request::get('clang', 'string', ''));
         return self::inClang(static fn (?int $c): Response => self::browserImportFor($given ? $c : null));
     }
 

@@ -2,6 +2,12 @@
 
 /** BITV-Test: Dashboard – Erfüllungsgrad, Prüffortschritt, automatische Prüfung, offene Punkte und nächste Schritte. */
 
+use Redaxo\Core\Filesystem\Url;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Translation\I18n;
+use Redaxo\Core\View\Message;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvCharts;
 use FriendsOfRedaxo\BitvTest\BitvCron;
@@ -12,18 +18,18 @@ use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvSettings;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
+$e = static fn (?string $s): string => escape((string) $s);
 
 // Knopf „Reine Website“: EN-Kapitel 5–7, 11, 12 als nicht anwendbar kennzeichnen
 $webMsg = '';
-$webCsrf = rex_csrf_token::factory('bitv_test_website_only');
-if ('website_only' === rex_post('bitv_action', 'string')) {
+$webCsrf = CsrfToken::factory('bitv_test_website_only');
+if ('website_only' === Request::post('bitv_action', 'string')) {
     if (!BitvService::canEdit()) {
-        $webMsg = rex_view::error('Dafür fehlt Ihnen das Recht.');
+        $webMsg = Message::error('Dafür fehlt Ihnen das Recht.');
     } elseif (!$webCsrf->isValid()) {
-        $webMsg = rex_view::error(rex_i18n::msg('csrf_token_invalid'));
+        $webMsg = Message::error(I18n::msg('csrf_token_invalid'));
     } else {
-        $webMsg = rex_view::success(BitvService::markWebsiteOnly() . ' Prüfschritte als „nicht anwendbar“ gekennzeichnet (Begründung in der Notiz und im Verlauf).');
+        $webMsg = Message::success(BitvService::markWebsiteOnly() . ' Prüfschritte als „nicht anwendbar“ gekennzeichnet (Begründung in der Notiz und im Verlauf).');
     }
 }
 echo $webMsg;
@@ -72,18 +78,18 @@ $onbOpen = count(array_filter($onb, static fn ($o) => !$o[0]));
 // Nächste Schritte
 $steps = [];
 if (!$scan) {
-    $steps[] = ['fa-play', 'Erste Schnellprüfung starten', 'Findet formale Fehler im HTML und bewertet ein Teil der Prüfschritte vor.', BitvTools::url('bitv_test/website/frontend')];
+    $steps[] = ['fa-solid fa-play', 'Erste Schnellprüfung starten', 'Findet formale Fehler im HTML und bewertet ein Teil der Prüfschritte vor.', BitvTools::url('bitv_test/website/frontend')];
 } elseif ($sev['error'] > 0) {
-    $steps[] = ['fa-exclamation-triangle', $sev['error'] . ' Fehler beheben', 'Die Befunde nennen Seite, Selektor und HTML-Ausschnitt.', BitvTools::url('bitv_test/website/findings', ['severity' => 'error'], false)];
+    $steps[] = ['fa-solid fa-triangle-exclamation', $sev['error'] . ' Fehler beheben', 'Die Befunde nennen Seite, Selektor und HTML-Ausschnitt.', BitvTools::url('bitv_test/website/findings', ['severity' => 'error'], false)];
 }
 $changedPages = BitvService::changedSinceLastScan();
 if ($scan && $changedPages > 0) {
-    $steps[] = ['fa-question-circle', $changedPages . (1 === $changedPages ? ' Seite wurde' : ' Seiten wurden') . ' seit der Prüfung geändert', 'Der Prüfstand dieser Seiten ist nicht mehr sicher (Fragezeichen). Prüfen Sie sie neu: Schnellprüfung oder einzelne Seiten.', BitvTools::url('bitv_test/website/frontend')];
+    $steps[] = ['fa-solid fa-circle-question', $changedPages . (1 === $changedPages ? ' Seite wurde' : ' Seiten wurden') . ' seit der Prüfung geändert', 'Der Prüfstand dieser Seiten ist nicht mehr sicher (Fragezeichen). Prüfen Sie sie neu: Schnellprüfung oder einzelne Seiten.', BitvTools::url('bitv_test/website/frontend')];
 }
-if (!BitvCron::row()) {
-    $steps[] = ['fa-clock-o', 'Regelmäßige Prüfung einrichten', 'Cronjob mit E-Mail-Bericht in den Einstellungen anlegen.', rex_url::backendPage('bitv_test/settings/automatik')];
+if (!BitvCron::active()) {
+    $steps[] = ['fa-regular fa-clock', 'Regelmäßige Prüfung einrichten', 'Automatische Prüfung mit E-Mail-Bericht in den Einstellungen einschalten (braucht einen Systemcron).', Url::backendPage('bitv_test/settings/automatik')];
 } elseif (!BitvSettings::emails()) {
-    $steps[] = ['fa-envelope-o', 'Empfänger für den Bericht eintragen', 'Ohne E-Mail-Adresse läuft die Prüfung, der Bericht wird aber nicht gesendet.', rex_url::backendPage('bitv_test/settings/automatik')];
+    $steps[] = ['fa-regular fa-envelope', 'Empfänger für den Bericht eintragen', 'Ohne E-Mail-Adresse läuft die Prüfung, der Bericht wird aber nicht gesendet.', Url::backendPage('bitv_test/settings/automatik')];
 }
 $worst = null;
 foreach (BitvService::principles() as $key => $label) {
@@ -94,9 +100,9 @@ foreach (BitvService::principles() as $key => $label) {
     }
 }
 if ($worst) {
-    $steps[] = ['fa-check-square-o', $worst[1] . ' Prüfschritte in „' . $worst[0] . '“ noch offen', 'Hier ist der größte Rest. Manuell bewerten, was der Scanner nicht erkennt.', BitvTools::url('bitv_test/test/' . $worst[2])];
+    $steps[] = ['fa-regular fa-square-check', $worst[1] . ' Prüfschritte in „' . $worst[0] . '“ noch offen', 'Hier ist der größte Rest. Manuell bewerten, was der Scanner nicht erkennt.', BitvTools::url('bitv_test/test/' . $worst[2])];
 }
-$steps[] = ['fa-file-text-o', 'Prüfbericht ansehen', 'Zusammenfassung zum Drucken, als CSV oder per E-Mail.', BitvTools::url('bitv_test/report')];
+$steps[] = ['fa-regular fa-file-lines', 'Prüfbericht ansehen', 'Zusammenfassung zum Drucken, als CSV oder per E-Mail.', BitvTools::url('bitv_test/report')];
 
 // Entwicklung der letzten 8 Wochen (ab dem ersten Wochenwert; bis drei Wochen vorliegen, steht ein Hinweis dabei)
 $wk = BitvEvents::weekly(8);
@@ -113,19 +119,19 @@ $bsum = BitvBrowser::summary();
 $page = static fn (string $p, array $q = []): string => BitvTools::url($p, $q, false);
 $sevLabelRing = $ring;
 ?>
-<?php if (BitvCron::available() && ($cronWarn = BitvCron::overdue())): ?>
-<div class="ui-callout" role="alert"><?= rex_escape($cronWarn) ?> <a href="<?= rex_escape(rex_url::backendPage('bitv_test/settings/automatik')) ?>">Zu den Einstellungen</a></div>
+<?php if ($cronWarn = BitvCron::overdue()): ?>
+<div class="ui-callout" role="alert"><?= escape($cronWarn) ?> <a href="<?= escape(Url::backendPage('bitv_test/settings/automatik')) ?>">Zu den Einstellungen</a></div>
 <?php endif; ?>
 <div class="bitv-ui">
     <?php if (BitvService::isMultilingual()): ?>
-        <p class="ui-actions ui-actions--langtop"><a class="btn btn-primary" href="<?= $e($page('bitv_test/website/frontend')) ?>">Neue Prüfung starten</a></p>
+        <p class="ui-actions ui-actions--langtop"><a class="rex-button" data-variant="primary" href="<?= $e($page('bitv_test/website/frontend')) ?>">Neue Prüfung starten</a></p>
     <?php endif; ?>
     <?= BitvTools::langNotice('Kennzahlen, Bewertungen und Verlauf auf dieser Seite gelten nur für diese Sprache.') ?>
     <header class="ui-head">
         <p class="ui-hint"><?php if ('' !== ($stamp = BitvTools::lastScanStamp())): ?><?= $e($stamp) ?> · <?= $scan ? (int) $scan['urls_done'] . ' Seiten · ' . (int) $scan['findings_total'] . ' Befunde' : '' ?><?php else: ?>Noch keine automatische Prüfung.<?php endif; ?><?php if ($diff): ?> · seit dem Lauf davor <span class="ui-chip ui-chip--ok"><?= (int) $diff['fixed'] ?> behoben</span> <span class="ui-chip ui-chip--new"><?= (int) $diff['new'] ?> neu</span><?php endif; ?></p>
         <?php if (!BitvService::isMultilingual()): ?>
         <div class="ui-actions">
-            <a class="btn btn-primary" href="<?= $e($page('bitv_test/website/frontend')) ?>">Neue Prüfung starten</a>
+            <a class="rex-button" data-variant="primary" href="<?= $e($page('bitv_test/website/frontend')) ?>">Neue Prüfung starten</a>
         </div>
         <?php endif; ?>
     </header>
@@ -137,7 +143,7 @@ $sevLabelRing = $ring;
             <li class="ui-todo-item<?= $done ? ' is-done' : '' ?>">
                 <span class="ui-todo-mark" aria-hidden="true"><?= $done ? '✓' : $n + 1 ?></span>
                 <span class="ui-todo-text"><strong><?= $e($title) ?></strong><small><?= $e($text) ?><?= $done ? ' · erledigt' : '' ?></small></span>
-                <a class="btn <?= $done ? 'btn-default' : 'btn-primary' ?>" href="<?= $e($url) ?>"><?= $done ? 'Ansehen' : 'Los' ?><span class="sr-only">: <?= $e($title) ?></span></a>
+                <a class="rex-button" data-variant="<?= $done ? 'default' : 'primary' ?>" href="<?= $e($url) ?>"><?= $done ? 'Ansehen' : 'Los' ?><span class="sr-only">: <?= $e($title) ?></span></a>
             </li>
         <?php endforeach; else: foreach (array_slice($steps, 0, 3) as $n => [$icon, $title, $text, $url]): ?>
             <li class="ui-todo-item ui-todo-item--link<?= 0 === $n ? ' is-first' : '' ?>">
@@ -169,7 +175,7 @@ $sevLabelRing = $ring;
             <a class="ui-kpi" href="<?= $e($page('bitv_test/test/' . ($worst ? $worst[2] : 'p1'))) ?>">
                 <span class="ui-kpi-label">Prüffortschritt</span>
                 <span class="ui-kpi-num"><?= (int) $all['checked'] ?> <small>von <?= (int) $all['total'] ?></small></span>
-                <span class="ui-bar" role="img" aria-label="<?= $checkedQuota ?> Prozent des Katalogs bewertet"><span class="ui-bar-fill" style="width:<?= $checkedQuota ?>%"></span></span>
+                <span class="ui-bar" role="img" aria-label="<?= $checkedQuota ?> Prozent des Katalogs bewertet"><span class="ui-bar-fill bitv-w<?= $checkedQuota ?>"></span></span>
                 <span class="ui-kpi-sub"><?= $checkedQuota ?> % des Katalogs bewertet</span>
                 <span class="ui-kpi-go" aria-hidden="true">Prüfschritte bewerten</span>
             </a>
@@ -207,7 +213,7 @@ $sevLabelRing = $ring;
             <li>
                 <div class="ui-row">
                     <span class="ui-row-name"><a href="<?= $e(BitvTools::url('bitv_test/dashboard', [], false, $l['id'])) ?>"<?= $isCur ? ' aria-current="true"' : '' ?>><?= $e($l['name']) ?><?= $isCur ? ' (gewählt)' : '' ?></a><small><?= $e(strtoupper($l['code'])) ?> · Erfüllungsgrad <?= null === $l['quota'] ? 'noch nicht ermittelt' : (int) $l['quota'] . ' %' ?> · <?= (int) $l['checked'] ?> von <?= (int) $l['urls'] ?> Seiten im letzten Schnellprüfungslauf · <?= (int) $l['warnings'] ?> Hinweise</small></span>
-                    <span class="ui-bar" role="img" aria-label="Erfüllungsgrad <?= $share ?> Prozent"><span class="ui-bar-fill" style="width:<?= $share ?>%"></span></span>
+                    <span class="ui-bar" role="img" aria-label="Erfüllungsgrad <?= $share ?> Prozent"><span class="ui-bar-fill bitv-w<?= $share ?>"></span></span>
                     <span class="ui-row-q <?= $l['errors'] ? 'is-error' : '' ?>"><?= (int) $l['errors'] ?> <small>Fehler</small></span>
                 </div>
             </li>
@@ -236,7 +242,7 @@ $sevLabelRing = $ring;
             <li>
                 <a class="ui-row" href="<?= $e($page('bitv_test/test/' . BitvService::pageKey($key))) ?>">
                     <span class="ui-row-name"><?= $e($label) ?><small title="<?= (int) ($cnt['auto'] ?? 0) ?> automatisch, <?= (int) ($cnt['manual'] ?? 0) ?> manuell bewertet"><?= (int) $p['checked'] ?> von <?= (int) $p['total'] ?> geprüft</small></span>
-                    <span class="ui-bar" role="img" aria-label="Erfüllungsgrad <?= null === $p['quota'] ? 'noch nicht ermittelt' : (int) $p['quota'] . ' Prozent' ?>"><span class="ui-bar-fill <?= $e(BitvTools::quotaClass($p['quota'])) ?>" style="width:<?= (int) ($p['quota'] ?? 0) ?>%"></span></span>
+                    <span class="ui-bar" role="img" aria-label="Erfüllungsgrad <?= null === $p['quota'] ? 'noch nicht ermittelt' : (int) $p['quota'] . ' Prozent' ?>"><span class="ui-bar-fill <?= $e(BitvTools::quotaClass($p['quota'])) ?> bitv-w<?= (int) ($p['quota'] ?? 0) ?>"></span></span>
                     <span class="ui-row-q"><?= null === $p['quota'] ? '–' : (int) $p['quota'] . ' %' ?></span>
                 </a>
             </li>
@@ -263,10 +269,10 @@ $sevLabelRing = $ring;
                 </ul>
             </details>
             <?php if (BitvService::canEdit()): ?>
-                <form method="post" onsubmit="return confirm('Alle noch unbewerteten Schritte aus EN-Kapitel 5–7, 11 und 12 als nicht anwendbar kennzeichnen?');">
+                <form method="post" action="<?= $e(BitvTools::here()) ?>" data-confirm="Alle noch unbewerteten Schritte aus EN-Kapitel 5–7, 11 und 12 als nicht anwendbar kennzeichnen?">
                     <?= $webCsrf->getHiddenField() ?>
                     <input type="hidden" name="bitv_action" value="website_only"><?= BitvTools::clangField() ?>
-                    <button type="submit" class="btn btn-default btn-sm">Reine Website: Kapitel 5–7, 11, 12 als nicht anwendbar kennzeichnen</button>
+                    <button type="submit" class="rex-button" data-size="sm">Reine Website: Kapitel 5–7, 11, 12 als nicht anwendbar kennzeichnen</button>
                 </form>
             <?php endif; ?>
         </div>

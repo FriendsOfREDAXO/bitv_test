@@ -2,32 +2,41 @@
 
 /**
  * Tab „Barrierefreiheit“ im Artikel-Editor: Stand der Prüfung dieser Seite, Befunde, „Seite jetzt prüfen“.
- * Wird aus boot.php per include aufgerufen und gibt den Inhalt als String zurück.
+ * Wird aus BitvTestAddon per include aufgerufen und gibt den Inhalt als String zurück.
  *
  * @var int $articleId
  * @var int $clang
  */
 
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Filesystem\Url;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Translation\I18n;
+use Redaxo\Core\View\Message;
+use Yakamara\YRewrite\YRewrite;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
-$url = class_exists('rex_yrewrite') ? (string) rex_yrewrite::getFullUrlByArticleId($articleId, $clang) : '';
+$e = static fn (?string $s): string => escape((string) $s);
+$url = class_exists(YRewrite::class) ? (string) BitvTools::articleUrl($articleId, $clang) : '';
 if ('' === $url) {
     return '<div class="bitv-ui"><div class="ui-empty"><p class="ui-empty-title">Keine Prüfung möglich</p><p>Für diesen Artikel gibt es keine öffentliche Adresse (offline, weitergeleitet oder ohne Domain).</p></div></div>';
 }
 
-$csrf = rex_csrf_token::factory('bitv_test_article');
+$csrf = CsrfToken::factory('bitv_test_article');
 $msg = '';
-if ('POST' === rex_request::server('REQUEST_METHOD', 'string') && 'check' === rex_post('bitv_article', 'string', '')) {
+if ('POST' === Request::server('REQUEST_METHOD', 'string') && 'check' === Request::post('bitv_article', 'string', '')) {
     if (!$csrf->isValid()) {
-        $msg = rex_view::error(rex_i18n::msg('csrf_token_invalid'));
+        $msg = Message::error(I18n::msg('csrf_token_invalid'));
     } else {
         $res = BitvScanner::runSingle($url, $clang);
         if (!is_int($res)) {
-            $msg = rex_view::warning($e($res));
+            $msg = Message::warning($e($res));
         }
     }
 }
@@ -44,10 +53,10 @@ if ($isStale) {
 }
 
 $findings = [];
-$scanId = rex_sql::factory()->getArray('SELECT scan_id FROM ' . rex::getTable('bitv_test_pages') . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['scan_id'] ?? null;
+$scanId = Sql::factory()->getArray('SELECT scan_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['scan_id'] ?? null;
 if ($scanId) {
-    $findings = rex_sql::factory()->getArray(
-        'SELECT severity, rule, message, selector FROM ' . rex::getTable('bitv_test_findings') . " WHERE scan_id = :s AND url = :u AND severity IN ('error','warning') ORDER BY (severity = 'error') DESC, id LIMIT 200",
+    $findings = Sql::factory()->getArray(
+        'SELECT severity, rule, message, selector FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . " WHERE scan_id = :s AND url = :u AND severity IN ('error','warning') ORDER BY (severity = 'error') DESC, id LIMIT 200",
         ['s' => $scanId, 'u' => $url],
     );
 }
@@ -66,9 +75,9 @@ if ($browser) {
     $st['state'] = $st['errors'] ? 'bad' : ($st['warnings'] ? 'warn' : 'ok');
     $state = $chips[$st['state']];
 }
-$form = '<form class="ui-actions" action="' . $e(rex_url::currentBackendPage(['article_id' => $articleId, 'category_id' => rex_request::request('category_id', 'int', 0), 'clang' => $clang, 'mode' => rex_request::request('mode', 'string', 'edit')], false)) . '" method="post">' . $csrf->getHiddenField()
-    . '<button class="btn btn-send" type="submit" name="bitv_article" value="check"><i class="rex-icon fa-play"></i> Diese Seite jetzt prüfen</button>'
-    . '<a class="btn btn-default" href="' . $e(BitvTools::url('bitv_test/website/sitemap', ['article_id' => $articleId], false, $clang)) . '">Diese Seite in der Sitemap</a></form>';
+$form = '<form class="ui-actions" action="' . $e(Url::currentBackendPage(['article_id' => $articleId, 'category_id' => Request::request('category_id', 'int', 0), 'language' => $clang, 'mode' => Request::request('mode', 'string', 'edit')])) . '" method="post">' . $csrf->getHiddenField()
+    . '<button class="rex-button" data-variant="primary" type="submit" name="bitv_article" value="check"><i class="rex-icon fa-solid fa-play"></i> Diese Seite jetzt prüfen</button>'
+    . '<a class="rex-button" href="' . $e(BitvTools::url('bitv_test/website/sitemap', ['article_id' => $articleId], false, $clang)) . '">Diese Seite in der Sitemap</a></form>';
 if ($browser) {
     foreach ($browser['findings'] as $bf) {
         $findings[] = ['severity' => $bf['severity'], 'rule' => null, 'message' => $bf['message'], 'title' => $bf['title'], 'selector' => $bf['selector'], 'snippet' => $bf['snippet'] ?? '', 'src' => 'Browser'];
@@ -102,7 +111,7 @@ $card = static function (array $g) use ($e, $url): string {
             . (!empty($g['snippet']) ? '<details class="ui-snip"><summary>HTML-Ausschnitt</summary><pre>' . $e((string) $g['snippet']) . '</pre></details>' : '') . '</div>';
     }
     if (!empty($g['selector'])) {
-        $html .= '<div class="ui-fl-btn">' . str_replace('class="btn btn-default"', 'class="btn btn-default btn-xs"', BitvTools::showLink($url, (string) $g['selector'], (string) $g['title'], (string) ($g['snippet'] ?? ''))) . '</div>';
+        $html .= '<div class="ui-fl-btn">' . BitvTools::showLink($url, (string) $g['selector'], (string) $g['title'], (string) ($g['snippet'] ?? '')) . '</div>';
     }
     return $html . '</li>';
 };

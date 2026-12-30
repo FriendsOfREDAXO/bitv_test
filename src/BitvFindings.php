@@ -6,9 +6,10 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_clang;
-use rex_sql;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Language\Language;
+use function Redaxo\Core\View\escape;
 
 final class BitvFindings
 {
@@ -32,7 +33,7 @@ final class BitvFindings
         $last = $rows ? BitvService::lastScanId($clang) : null;
         if ($last) {
             // Auch wiederkehrende Befunde (Kopf, Fuß) abgleichen: Sie stehen je Seite in der Tabelle, die Karte zeigt sie einmal
-            $server = rex_sql::factory()->getArray('SELECT id, recurring_of, url, rule, severity, snippet FROM ' . rex::getTable('bitv_test_findings') . " WHERE scan_id = :s AND severity IN ('error', 'warning') ORDER BY id", ['s' => $last]);
+            $server = Sql::factory()->getArray('SELECT id, recurring_of, url, rule, severity, snippet FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . " WHERE scan_id = :s AND severity IN ('error', 'warning') ORDER BY id", ['s' => $last]);
             ['rest' => $rows, 'same' => $same] = BitvDedupe::split($rows, $server);
             $both = [];
             foreach ($same as $pos) {
@@ -66,12 +67,12 @@ final class BitvFindings
     /** @return list<array<string,mixed>> */
     private static function serverCardsFor(int $scanId): array
     {
-        $t = rex::getTable('bitv_test_findings');
-        $rows = rex_sql::factory()->getArray("SELECT * FROM $t WHERE scan_id = :s AND recurring_of IS NULL ORDER BY url, id", ['s' => $scanId]);
+        $t = Core::TABLE_PREFIX . 'bitv_test_findings';
+        $rows = Sql::factory()->getArray("SELECT * FROM $t WHERE scan_id = :s AND recurring_of IS NULL ORDER BY url, id", ['s' => $scanId]);
         $members = [];
         $ids = array_map('intval', array_column($rows, 'id'));
         if ($ids) {
-            foreach (rex_sql::factory()->getArray("SELECT recurring_of, url FROM $t WHERE recurring_of IN (" . implode(',', $ids) . ') ORDER BY url') as $m) {
+            foreach (Sql::factory()->getArray("SELECT recurring_of, url FROM $t WHERE recurring_of IN (" . implode(',', $ids) . ') ORDER BY url') as $m) {
                 $members[(int) $m['recurring_of']][] = (string) $m['url'];
             }
         }
@@ -182,7 +183,7 @@ final class BitvFindings
      */
     public static function renderCards(array $cards, ?callable $stepUrl = null): string
     {
-        $e = static fn (?string $v): string => \rex_escape((string) $v);
+        $e = static fn (?string $v): string => escape((string) $v);
         $sevLabel = ['error' => 'Fehler', 'warning' => 'Hinweis', 'info' => 'Info'];
         $srcLabel = ['server' => 'Schnellprüfung', 'browser' => 'Genaue Prüfung'];
         $o = '';
@@ -248,7 +249,7 @@ final class BitvFindings
                 }
                 $o .= '</div><div class="ui-occ-actions">'
                     . ('' !== $i['selector'] ? BitvTools::showLink($i['url'], $i['selector'], $c['title'], (string) ($i['snippet'] ?? '')) : '')
-                    . ($i['article_id'] ? '<a class="btn btn-default" href="' . $e(BitvTools::editUrl((int) $i['article_id'], isset($i['clang']) ? (int) $i['clang'] : null)) . '">Artikel bearbeiten</a>' : '')
+                    . ($i['article_id'] ? '<a class="rex-button" data-size="xs" href="' . $e(BitvTools::editUrl((int) $i['article_id'], isset($i['clang']) ? (int) $i['clang'] : null)) . '">Artikel bearbeiten</a>' : '')
                     . '</div></li>';
             }
             $o .= '</ul>';
@@ -267,8 +268,8 @@ final class BitvFindings
     private static function langChip(array $item): string
     {
         $id = self::itemClang($item);
-        $code = null !== $id ? rex_clang::get($id)?->getCode() : null;
-        return $code ? '<span class="ui-chip ui-chip--lang">' . \rex_escape(mb_strtoupper((string) $code)) . '</span>' : '';
+        $code = null !== $id ? Language::get($id)?->code : null;
+        return $code ? '<span class="ui-chip ui-chip--lang">' . escape(mb_strtoupper((string) $code)) . '</span>' : '';
     }
 
     /**
@@ -278,7 +279,7 @@ final class BitvFindings
      */
     private static function itemClang(array $item): ?int
     {
-        if (!empty($item['clang']) && rex_clang::exists((int) $item['clang'])) {
+        if (!empty($item['clang']) && Language::exists((int) $item['clang'])) {
             return (int) $item['clang'];
         }
         $url = (string) ($item['url'] ?? '');
@@ -286,13 +287,13 @@ final class BitvFindings
             return null;
         }
         if (!array_key_exists($url, self::$urlClang)) {
-            $c = rex_sql::factory()->getArray('SELECT clang_id FROM ' . rex::getTable('bitv_test_pages') . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['clang_id'] ?? null;
-            if (null === $c || !rex_clang::exists((int) $c)) {
+            $c = Sql::factory()->getArray('SELECT clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE url = :u ORDER BY id DESC LIMIT 1', ['u' => $url])[0]['clang_id'] ?? null;
+            if (null === $c || !Language::exists((int) $c)) {
                 $c = null;
                 $first = strtolower((string) strtok(trim((string) parse_url($url, PHP_URL_PATH), '/'), '/'));
-                foreach (rex_clang::getAll() as $cl) {
-                    if ('' !== $first && strtolower((string) $cl->getCode()) === $first) {
-                        $c = (int) $cl->getId();
+                foreach (Language::getAll() as $cl) {
+                    if ('' !== $first && strtolower((string) $cl->code) === $first) {
+                        $c = (int) $cl->id;
                     }
                 }
                 $c ??= BitvService::mainClang();

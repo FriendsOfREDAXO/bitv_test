@@ -3,13 +3,21 @@
 /** Prüfbericht: Zahlen aus Bewertungen und letztem automatischen Lauf, als HTML (Seite, E-Mail) und Text. */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_addon;
-use rex_category;
-use rex_clang;
-use rex_logger;
-use rex_mailer;
-use rex_sql;
+use Closure;
+use Redaxo\Core\Content\Category;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Log\Logger;
+use Symfony\Component\Mime\Email;
+use Throwable;
+
+use function array_slice;
+use function count;
+use function in_array;
+use function Redaxo\Core\View\escape;
+
+use const E_WARNING;
 
 final class BitvReport
 {
@@ -28,13 +36,13 @@ final class BitvReport
     private static function resolveClang(?int $clang): int
     {
         $c = $clang ?? BitvService::clang();
-        return rex_clang::exists($c) ? $c : BitvService::mainClang();
+        return Language::exists($c) ? $c : BitvService::mainClang();
     }
 
     /** Anzeigename der Sprache, nur bei mehrsprachigen Websites (sonst leer). */
     private static function langName(int $clang): string
     {
-        return BitvService::isMultilingual() ? (string) (rex_clang::get($clang)?->getName() ?? '') : '';
+        return BitvService::isMultilingual() ? (string) (Language::get($clang)?->name ?? '') : '';
     }
 
     /** @return array<string,mixed> */
@@ -46,18 +54,18 @@ final class BitvReport
             $principles[$label] = BitvService::progress($key);
         }
         $scanId = BitvService::lastScanId($c);
-        $scan = $scanId ? (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $scanId])[0] ?? null) : null;
+        $scan = $scanId ? (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $scanId])[0] ?? null) : null;
         $rules = [];
         $sev = ['error' => 0, 'warning' => 0, 'info' => 0];
         if ($scan) {
             // Mehrsprachig nur die Befunde dieser Sprache (NULL = Altbestand der Hauptsprache); einsprachig wie bisher alle des Laufs
             $cw = $multi ? ' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m))' : '';
             $cp = ['s' => $scan['id']] + ($multi ? ['c' => $c, 'm' => BitvService::mainClang()] : []);
-            foreach (rex_sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND recurring_of IS NULL' . $cw . ' GROUP BY severity', $cp) as $r) {
+            foreach (Sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND recurring_of IS NULL' . $cw . ' GROUP BY severity', $cp) as $r) {
                 $sev[$r['severity']] = (int) $r['n'];
             }
-            $rules = rex_sql::factory()->getArray(
-                'SELECT rule, severity, step_number, MIN(message) message, COUNT(*) n, COUNT(DISTINCT url) pages FROM ' . rex::getTable('bitv_test_findings')
+            $rules = Sql::factory()->getArray(
+                'SELECT rule, severity, step_number, MIN(message) message, COUNT(*) n, COUNT(DISTINCT url) pages FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings'
                 . " WHERE scan_id = :s AND recurring_of IS NULL AND severity <> 'info'" . $cw . ' GROUP BY rule, severity, step_number ORDER BY (severity = \'error\') DESC, n DESC LIMIT 15',
                 $cp,
             );
@@ -65,7 +73,7 @@ final class BitvReport
         $results = BitvService::results();
         $open = [];
         $last = []; // letzte Änderung je Prüfschritt (wer, wann)
-        foreach (rex_sql::factory()->getArray('SELECT catalog_id, user_login, source, changed_at FROM ' . rex::getTable('bitv_test_history') . ' WHERE test_id = :t ORDER BY id', ['t' => BitvService::runId($c)]) as $h) {
+        foreach (Sql::factory()->getArray('SELECT catalog_id, user_login, source, changed_at FROM ' . Core::TABLE_PREFIX . 'bitv_test_history' . ' WHERE test_id = :t ORDER BY id', ['t' => BitvService::runId($c)]) as $h) {
             $last[(int) $h['catalog_id']] = $h;
         }
         foreach (BitvService::steps() as $s) {
@@ -83,8 +91,8 @@ final class BitvReport
     {
         $cats = [];
         foreach (BitvSettings::list('exclude_cats') as $id) {
-            $c = rex_category::get((int) $id);
-            $cats[] = $c ? $c->getName() : '#' . $id;
+            $c = Category::get((int) $id);
+            $cats[] = $c ? $c->name : '#' . $id;
         }
         return [
             'Prüfprofil' => BitvSettings::PROFILES[(string) BitvSettings::get('profile')][0] ?? '–',
@@ -104,7 +112,7 @@ final class BitvReport
      */
     public static function groups(int $scanId, string $severity = '', string $step = '', string $uid = 'g', string $url = ''): array
     {
-        $e = static fn (?string $v): string => rex_escape((string) $v);
+        $e = static fn (?string $v): string => escape((string) $v);
         $where = 'scan_id = :s AND recurring_of IS NULL';
         $params = ['s' => $scanId];
         if (in_array($severity, ['error', 'warning', 'info'], true)) {
@@ -119,12 +127,12 @@ final class BitvReport
             $where .= ' AND url = :u';
             $params['u'] = $url;
         }
-        $rows = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_findings') . ' WHERE ' . $where . ' ORDER BY url, id', $params);
+        $rows = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE ' . $where . ' ORDER BY url, id', $params);
         // Seiten, auf denen ein aufgeführter Befund nur wiederkehrt (Kopf, Fuß, Vorlage)
         $members = [];
         $ids = array_map('intval', array_column($rows, 'id'));
         if ($ids) {
-            foreach (rex_sql::factory()->getArray('SELECT recurring_of, url FROM ' . rex::getTable('bitv_test_findings') . ' WHERE recurring_of IN (' . implode(',', $ids) . ') ORDER BY url') as $m) {
+            foreach (Sql::factory()->getArray('SELECT recurring_of, url FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE recurring_of IN (' . implode(',', $ids) . ') ORDER BY url') as $m) {
                 $members[(int) $m['recurring_of']][] = (string) $m['url'];
             }
         }
@@ -136,37 +144,33 @@ final class BitvReport
             $rank = static fn (array $g): int => 'error' === $g[0]['severity'] ? 0 : ('warning' === $g[0]['severity'] ? 1 : 2);
             return [$rank($a), -count($a)] <=> [$rank($b), -count($b)];
         });
-        $lab = ['error' => ['Fehler', 'label-danger'], 'warning' => ['Hinweis', 'label-warning'], 'info' => ['Info', 'label-info']];
+        $lab = ['error' => ['Fehler', 'ui-chip--error'], 'warning' => ['Hinweis', 'ui-chip--warning'], 'info' => ['Info', 'ui-chip--info']];
         $h = '';
-        $i = 0;
         foreach ($groups as $rule => $items) {
-            ++$i;
             [$title, $hint] = BitvScanner::RULES[$rule] ?? [$rule, ''];
             [$sevText, $sevClass] = $lab[$items[0]['severity']];
             $pages = count(array_unique(array_column($items, 'url')));
-            $id = 'bitv-' . $uid . '-' . $i;
-            $h .= '<div class="bitv-group"><button type="button" class="bitv-group-head collapsed" data-toggle="collapse" data-target="#' . $id . '" aria-expanded="false" aria-controls="' . $id . '">'
-                . '<span class="label ' . $sevClass . '">' . $sevText . '</span>'
-                . '<span class="bitv-group-title">' . $e($title) . ($items[0]['step_number'] ? '<small>Prüfschritt ' . $e($items[0]['step_number']) . '</small>' : '') . '</span>'
-                . '<span class="bitv-group-count">' . count($items) . ' Befund' . (1 === count($items) ? '' : 'e') . ($pages > 1 ? ' · ' . $pages . ' Seiten' : '') . '</span>'
-                . '<i class="rex-icon fa-angle-down" aria-hidden="true"></i></button>'
-                . '<div id="' . $id . '" class="collapse bitv-group-body">';
+            $h .= '<details class="bitv-bgroup bitv-ui"><summary>'
+                . '<span class="ui-chip ' . $sevClass . '">' . $sevText . '</span>'
+                . '<span class="bitv-group-title">' . $e($title) . ($items[0]['step_number'] ? ' <small>Prüfschritt ' . $e($items[0]['step_number']) . '</small>' : '') . '</span>'
+                . '<span class="bitv-bgroup-count">' . count($items) . ' Befund' . (1 === count($items) ? '' : 'e') . ($pages > 1 ? ' · ' . $pages . ' Seiten' : '') . '</span>'
+                . '</summary>';
             if ('' !== $hint) {
                 $h .= '<p class="bitv-fix"><strong>So beheben Sie es:</strong> ' . $e($hint) . '</p>';
             }
-            $h .= '<table class="table table-hover bitv-occ"><tbody>';
+            $h .= '<table class="rex-table bitv-occ" data-hover><tbody>';
             foreach (array_slice($items, 0, 60) as $f) {
                 $path = (string) parse_url((string) $f['url'], PHP_URL_PATH);
-                $edit = $f['article_id'] ? ' <a class="btn btn-default" href="' . $e(BitvTools::editUrl((int) $f['article_id'])) . '" title="Artikel bearbeiten"><i class="rex-icon fa-pencil"></i></a>' : '';
+                $edit = $f['article_id'] ? ' <a class="rex-button" data-size="xs" href="' . $e(BitvTools::editUrl((int) $f['article_id'], (int) $f['clang_id'] ?: null)) . '" title="Artikel bearbeiten" aria-label="Artikel bearbeiten"><i class="rex-icon fa-solid fa-pen" aria-hidden="true"></i></a>' : '';
                 $h .= '<tr><td class="bitv-occ-page">' . ('' !== (string) $f['url'] ? '<a href="' . $e($f['url']) . '" target="_blank" rel="noopener">' . $e('' !== $path ? $path : $f['url']) . '</a>' : '<em>mehrere Seiten</em>') . $edit
-                    . ((int) $f['is_new'] ? ' <span class="label label-success">neu</span>' : '') . '</td>'
+                    . ((int) $f['is_new'] ? ' <span class="ui-chip ui-chip--new">neu</span>' : '') . '</td>'
                     . '<td>' . $e($f['message']) . ($f['selector'] ? '<code class="bitv-sel">' . $e($f['selector']) . '</code>' : '')
                     . ($f['snippet'] ? '<details class="bitv-details-inline"><summary>HTML-Ausschnitt</summary><pre>' . $e($f['snippet']) . '</pre></details>' : '')
                     . (isset($members[(int) $f['id']]) ? '<details class="bitv-details-inline"><summary>Betroffene Seiten (' . (count($members[(int) $f['id']]) + 1) . ')</summary><ul>'
                         . implode('', array_map(static fn (string $u): string => '<li><a href="' . $e($u) . '" target="_blank" rel="noopener">' . $e((string) parse_url($u, PHP_URL_PATH) ?: $u) . '</a></li>', array_slice($members[(int) $f['id']], 0, 100)))
                         . (count($members[(int) $f['id']]) > 100 ? '<li>… und ' . (count($members[(int) $f['id']]) - 100) . ' weitere</li>' : '') . '</ul></details>' : '') . '</td></tr>';
             }
-            $h .= '</tbody></table>' . (count($items) > 60 ? '<p class="text-muted">… und ' . (count($items) - 60) . ' weitere. Alle stehen im CSV-Export des Prüfberichts.</p>' : '') . '</div></div>';
+            $h .= '</tbody></table>' . (count($items) > 60 ? '<p class="bitv-bgroup-text">… und ' . (count($items) - 60) . ' weitere. Alle stehen im CSV-Export des Prüfberichts.</p>' : '') . '</details>';
         }
         return ['html' => $h, 'groups' => count($groups), 'rows' => count($rows)];
     }
@@ -187,10 +191,10 @@ final class BitvReport
      * Verlauf für den Bericht: Erfüllungsgrad und Fehler über die Zeit (Linien als SVG, in E-Mails nur die Tabelle).
      * Zeigt nur an, dass sich etwas tut: je Tag ein Stand, höchstens die letzten 24 Einträge.
      */
-    private static function trend(bool $mail, \Closure $h2, string $th, string $td, int $clang): string
+    private static function trend(bool $mail, Closure $h2, string $th, string $td, int $clang): string
     {
         $multi = BitvService::isMultilingual(); // einsprachig wie bisher ohne Sprachfilter
-        $rows = array_reverse(rex_sql::factory()->getArray('SELECT taken_on, quota, rated, applicable, errors, warnings, urls FROM ' . rex::getTable('bitv_test_snapshots') . ($multi ? ' WHERE clang_id = :c' : '') . ' ORDER BY taken_on DESC LIMIT 24', $multi ? ['c' => $clang] : []));
+        $rows = array_reverse(Sql::factory()->getArray('SELECT taken_on, quota, rated, applicable, errors, warnings, urls FROM ' . Core::TABLE_PREFIX . 'bitv_test_snapshots' . ($multi ? ' WHERE clang_id = :c' : '') . ' ORDER BY taken_on DESC LIMIT 24', $multi ? ['c' => $clang] : []));
         if (!$rows) {
             return '';
         }
@@ -219,13 +223,13 @@ final class BitvReport
                     $pts[] = round($x($i), 1) . ',' . round($y((int) $v), 1);
                     $dots .= '<circle cx="' . round($x($i), 1) . '" cy="' . round($y((int) $v), 1) . '" r="3.5" fill="' . $color . '"/>';
                 }
-                $svg = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" width="100%" role="img" aria-label="' . rex_escape($title) . '" style="display:block;max-width:100%">'
+                $svg = '<svg viewBox="0 0 ' . $w . ' ' . $h . '" width="100%" role="img" aria-label="' . escape($title) . '" style="display:block;max-width:100%">'
                     . '<line x1="' . $padL . '" y1="' . round($y(0), 1) . '" x2="' . ($w - $padR) . '" y2="' . round($y(0), 1) . '" stroke="#d9dde1"/>'
                     . '<line x1="' . $padL . '" y1="' . round($y($top), 1) . '" x2="' . ($w - $padR) . '" y2="' . round($y($top), 1) . '" stroke="#eef0f2"/>'
                     . '<text x="' . ($padL - 6) . '" y="' . round($y(0) + 4, 1) . '" font-size="11" fill="#52606d" text-anchor="end">0</text>'
                     . '<text x="' . ($padL - 6) . '" y="' . round($y($top) + 4, 1) . '" font-size="11" fill="#52606d" text-anchor="end">' . $top . $unit . '</text>'
                     . ($pts ? '<polyline points="' . implode(' ', $pts) . '" fill="none" stroke="' . $color . '" stroke-width="2.5" stroke-linejoin="round"/>' : '') . $dots . '</svg>';
-                return '<div style="margin:0 0 14px"><div style="font-size:13px;color:#52606d;margin:0 0 4px">' . rex_escape($title) . '</div>' . $svg . '</div>';
+                return '<div style="margin:0 0 14px"><div style="font-size:13px;color:#52606d;margin:0 0 4px">' . escape($title) . '</div>' . $svg . '</div>';
             };
             $o .= $chart('Erfüllungsgrad in %', array_map(static fn (array $r): ?int => null === $r['quota'] ? null : (int) $r['quota'], $rows), '#2a6fb0', 100, ' %')
                 . $chart('Fehler der automatischen Prüfung', array_map(static fn (array $r): int => (int) $r['errors'], $rows), '#d9534f');
@@ -267,7 +271,7 @@ final class BitvReport
     {
         $d = self::data($clang);
         $langName = self::langName($clang);
-        $e = static fn (?string $s): string => rex_escape((string) $s);
+        $e = static fn (?string $s): string => escape((string) $s);
         $q = $d['overall']['quota'];
         $pct = static fn (?int $v): string => null === $v ? '–' : $v . ' %';
         // Farbige Kennzeichnung mit gleicher Breite und nur leicht gerundeten Ecken; dunkle Töne für weißen Text (Kontrast)
@@ -295,7 +299,7 @@ final class BitvReport
         // Kopf
         $o .= '<table role="presentation" style="width:100%;border-collapse:collapse"><tr>'
             . '<td style="vertical-align:top"><div style="font-size:12px;color:#52606d">Prüfbericht Barrierefreiheit' . ('' !== $langName ? ' – ' . $e($langName) : '') . '</div>'
-            . '<div style="font-size:26px;font-weight:600;line-height:1.2;margin:4px 0 6px">' . $e(rex::getServerName() ?: 'Website') . '</div>'
+            . '<div style="font-size:26px;font-weight:600;line-height:1.2;margin:4px 0 6px">' . $e(BitvTools::siteName() ?: 'Website') . '</div>'
             . '<div style="color:#52606d">Stand ' . date('d.m.Y, H:i') . ' Uhr · ' . $e(BitvSettings::PROFILES[(string) BitvSettings::get('profile')][0] ?? '') . ' · Stufen ' . $e(implode(', ', BitvSettings::list('levels'))) . '</div></td>'
             . '<td style="vertical-align:top;text-align:right;white-space:nowrap"><div style="display:inline-block;min-width:132px;padding:14px 18px;border-radius:4px;background:' . self::color($q) . ';color:#fff;text-align:center">'
             . '<div style="font-size:36px;font-weight:600;line-height:1.1">' . $pct($q) . '</div><div style="font-size:12px;opacity:.95">Fortschritt (intern)</div></div>'
@@ -439,8 +443,8 @@ final class BitvReport
      */
     public static function send(array $emails, string $subject, ?array $sections = null, ?int $clang = null): bool
     {
-        if (!$emails || !rex_addon::get('phpmailer')->isAvailable()) {
-            self::$lastError = $emails ? 'Das AddOn phpmailer ist nicht verfügbar.' : 'Kein Empfänger.';
+        if (!$emails) {
+            self::$lastError = 'Kein Empfänger.';
             return false;
         }
         // Je Empfänger eine eigene Mail (keine fremden Adressen im Verteiler); Fehler mit Grund merken und protokollieren
@@ -459,7 +463,7 @@ final class BitvReport
         if (!BitvService::isMultilingual()) {
             return [BitvService::mainClang()];
         }
-        $all = array_map('intval', rex_clang::getAllIds());
+        $all = array_map('intval', Language::getAllIds());
         $sel = null !== $clangs ? array_map('intval', $clangs) : ($fromSettings ? array_map('intval', BitvSettings::list('cron_clangs')) : BitvService::allowedClangs());
         $out = array_values(array_intersect($all, $sel));
         return $out ?: ($fromSettings ? $all : BitvService::allowedClangs());
@@ -491,14 +495,14 @@ final class BitvReport
         $sheets = '';
         foreach ($list as $c) {
             $d = self::data($c);
-            $name = rex_escape((string) (rex_clang::get($c)?->getName() ?? '#' . $c));
+            $name = escape((string) (Language::get($c)?->name ?? '#' . $c));
             $q = $d['overall']['quota'];
             $rows .= '<tr><td style="' . $td . '"><strong>' . $name . '</strong></td><td style="' . $td . ';text-align:right">' . (null === $q ? '–' : $q . ' %') . '</td><td style="' . $td . ';text-align:right">' . (int) $d['severity']['error'] . '</td><td style="' . $td . ';text-align:right">' . (int) $d['severity']['warning'] . '</td><td style="' . $td . '">'
-                . ($d['scan'] ? rex_escape(date('d.m.Y', strtotime((string) $d['scan']['started_at']))) : 'noch kein Lauf') . '</td></tr>';
+                . ($d['scan'] ? escape(date('d.m.Y', strtotime((string) $d['scan']['started_at']))) : 'noch kein Lauf') . '</td></tr>';
             $sheets .= '<div style="margin:24px 0 0;page-break-before:always">' . self::html($mail, $sections, $c) . '</div>';
         }
         $over = '<div class="bitv-sheet" style="max-width:880px;margin:0 auto;padding:28px 40px;background:#fff;color:#1f2933;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;border:1px solid #d9dde1;border-radius:4px">'
-            . '<div style="font-size:12px;color:#52606d">Prüfbericht Barrierefreiheit – alle Sprachen</div><div style="font-size:26px;font-weight:600;margin:4px 0 14px">' . rex_escape(rex::getServerName() ?: 'Website') . '</div>'
+            . '<div style="font-size:12px;color:#52606d">Prüfbericht Barrierefreiheit – alle Sprachen</div><div style="font-size:26px;font-weight:600;margin:4px 0 14px">' . escape(BitvTools::siteName() ?: 'Website') . '</div>'
             . '<table style="width:100%;border-collapse:collapse"><tr><th style="' . $th . '">Sprache</th><th style="' . $th . ';text-align:right">Fortschritt</th><th style="' . $th . ';text-align:right">Fehler</th><th style="' . $th . ';text-align:right">Hinweise</th><th style="' . $th . '">Letzter Lauf</th></tr>' . $rows . '</table></div>';
         return $over . $sheets;
     }
@@ -517,7 +521,7 @@ final class BitvReport
         }
         $t = '';
         foreach ($list as $c) {
-            $t .= '=== ' . (string) (rex_clang::get($c)?->getName() ?? '#' . $c) . " ===\n" . self::text($c) . "\n";
+            $t .= '=== ' . (string) (Language::get($c)?->name ?? '#' . $c) . " ===\n" . self::text($c) . "\n";
         }
         return $t;
     }
@@ -532,8 +536,8 @@ final class BitvReport
      */
     public static function sendAllLanguages(array $emails, string $subject, ?array $sections = null, ?array $clangs = null): bool
     {
-        if (!$emails || !rex_addon::get('phpmailer')->isAvailable()) {
-            self::$lastError = $emails ? 'Das AddOn phpmailer ist nicht verfügbar.' : 'Kein Empfänger.';
+        if (!$emails) {
+            self::$lastError = 'Kein Empfänger.';
             return false;
         }
         self::$lastError = '';
@@ -546,20 +550,29 @@ final class BitvReport
     {
         $ok = true;
         foreach ($emails as $to) {
-            $mail = new rex_mailer();
-            $mail->CharSet = 'utf-8';
-            $mail->isHTML(true);
-            $mail->addAddress($to);
-            $mail->Subject = $subject;
-            $mail->Body = $html;
-            $mail->AltBody = $text;
-            if (!$mail->send()) {
+            $error = self::mail($to, $subject, $html, $text);
+            if (null !== $error) {
                 $ok = false;
-                self::$lastError .= ('' !== self::$lastError ? ' ' : '') . $to . ': ' . $mail->ErrorInfo;
-                rex_logger::logError(E_WARNING, 'BITV-Test: Bericht an ' . $to . ' nicht gesendet: ' . $mail->ErrorInfo, __FILE__, __LINE__);
+                self::$lastError .= ('' !== self::$lastError ? ' ' : '') . $to . ': ' . $error;
+                Logger::logError(E_WARNING, 'BITV-Test: Bericht an ' . $to . ' nicht gesendet: ' . $error, __FILE__, __LINE__);
             }
         }
         return $ok;
+    }
+
+    /**
+     * Eine Mail an genau einen Empfänger. Absender ist REX_MAILER_FROM.
+     *
+     * @return string|null null = gesendet, sonst der Fehlergrund
+     */
+    public static function mail(string $to, string $subject, string $html, string $text): ?string
+    {
+        try {
+            Core::getMailer()->send(new Email()->to($to)->subject($subject)->html($html)->text($text));
+            return null;
+        } catch (Throwable $e) {
+            return $e->getMessage();
+        }
     }
 
     /** Grund des letzten Versandfehlers (leer, wenn alles gesendet wurde). */

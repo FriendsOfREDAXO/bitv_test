@@ -22,7 +22,7 @@
                 var row = nc.closest('tr'), cur = Array.prototype.slice.call(document.querySelectorAll('tr[data-file]')).filter(function (r) { return r.getAttribute('data-file') === row.getAttribute('data-file'); })[0];
                 var cc = cur && cur.querySelector('td.ui-media-befund'); if (cc && cc.innerHTML !== nc.innerHTML) { cc.innerHTML = nc.innerHTML; }
             });
-            var t = document.querySelector('.panel-title small'), nt = doc.querySelector('.panel-title small');
+            var t = document.querySelector('.rex-section-title small'), nt = doc.querySelector('.rex-section-title small');
             if (t && nt) { t.textContent = nt.textContent; }
         }
         // Antwort im JSON-Format: Abzeichen und Zähler sofort aktualisieren (ohne die Seite neu zu zeichnen)
@@ -33,7 +33,7 @@
             var c = document.querySelector('.bitv-count'); if (c) { c.textContent = j.checked + ' von ' + j.total + ' geprüft'; }
         }
         // Statussymbol der Zeile sofort beim Auswählen ändern (ohne auf den Server zu warten)
-        var ICONS = { passed: ['fa-check-circle', 'bitv-st-ok', 'erfüllt'], mostly_passed: ['fa-check-circle', 'bitv-st-ok', 'eher erfüllt'], partially_passed: ['fa-adjust', 'bitv-st-mid', 'teilweise erfüllt'], mostly_failed: ['fa-times-circle', 'bitv-st-bad', 'eher nicht erfüllt'], failed: ['fa-times-circle', 'bitv-st-bad', 'nicht erfüllt'], not_applicable: ['fa-minus-circle', 'bitv-st-na', 'nicht anwendbar'], '': ['fa-circle-o', 'bitv-st-open', 'noch nicht geprüft'] };
+        var ICONS = { passed: ['fa-solid fa-circle-check', 'bitv-st-ok', 'erfüllt'], mostly_passed: ['fa-solid fa-circle-check', 'bitv-st-ok', 'eher erfüllt'], partially_passed: ['fa-solid fa-circle-half-stroke', 'bitv-st-mid', 'teilweise erfüllt'], mostly_failed: ['fa-solid fa-circle-xmark', 'bitv-st-bad', 'eher nicht erfüllt'], failed: ['fa-solid fa-circle-xmark', 'bitv-st-bad', 'nicht erfüllt'], not_applicable: ['fa-solid fa-circle-minus', 'bitv-st-na', 'nicht anwendbar'], '': ['fa-regular fa-circle', 'bitv-st-open', 'noch nicht geprüft'] };
         form.addEventListener('change', function (ev) {
             var sel = ev.target.closest && ev.target.closest('select[name^="rating["]'); if (!sel) { return; }
             var row = sel.closest('tr, .ui-step'), cell = row && row.querySelector('.bitv-col-status'), i = ICONS[sel.value] || ICONS[''];
@@ -60,7 +60,7 @@
                         if (!html.ok) { show('Nicht gespeichert: ' + String(html.error || '').slice(0, 140), 'error'); return; }
                         syncSeen(fd); applyJson(html); show('Gespeichert', 'ok'); return;
                     }
-                    var doc = new DOMParser().parseFromString(html, 'text/html'), err = doc.querySelector('.alert-danger, .rex-state-error');
+                    var doc = new DOMParser().parseFromString(html, 'text/html'), err = doc.querySelector('.rex-alert[data-variant="danger"], .alert-danger');
                     if (err) { show('Nicht gespeichert: ' + err.textContent.trim().slice(0, 140), 'error'); return; }
                     syncSeen(fd); refresh(doc); show('Gespeichert', 'ok');
                 })
@@ -78,6 +78,6 @@
     // Das Skript steht im <head>: erst starten, wenn die Formulare da sind
     function start() { document.querySelectorAll('form[data-bitv-autosave]').forEach(init); }
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
-    // Das Backend lädt Seiten per PJAX nach (kein neues DOMContentLoaded): auch dann die neuen Formulare starten
-    if (window.jQuery) { window.jQuery(document).on('rex:ready pjax:end', start); }
+    // Nachgeladene Inhalte meldet REDAXO mit „rex:ready“: auch dort die Formulare starten
+    document.addEventListener('rex:ready', start);
 })();

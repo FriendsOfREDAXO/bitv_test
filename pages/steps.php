@@ -2,12 +2,14 @@
 
 /** BITV-Test: Prüfliste – alle Prüfschritte des Katalogs (EN 301 549 und WCAG-2.2-Ergänzungen) mit Stand. */
 
+use Redaxo\Core\Http\Response;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
 BitvService::ensureCatalog();
-$e = static fn (?string $s): string => rex_escape((string) $s);
+$e = static fn (?string $s): string => escape((string) $s);
 $results = BitvService::results();
 $steps = BitvService::steps(null, true);
 $labels = BitvService::principles();
@@ -32,9 +34,9 @@ foreach ($steps as $s) {
     <?= BitvTools::langNotice('Der Stand der Prüfschritte gilt nur für diese Sprache.') ?>
     <div class="ui-listbar hidden-print">
         <div class="ui-bar-main">
-            <label class="ui-bar-search"><span class="sr-only">Prüfschritte durchsuchen</span><input type="search" class="form-control" id="ui-pq" placeholder="Suchen: Nummer, Titel, Notiz …" autocomplete="off"></label>
+            <label class="ui-bar-search"><span class="sr-only">Prüfschritte durchsuchen</span><input type="search" class="rex-input" id="ui-pq" placeholder="Suchen: Nummer, Titel, Notiz …" autocomplete="off"></label>
             <label class="ui-bar-field"><span>Stand</span>
-                <select class="form-control" id="ui-pf">
+                <select class="rex-input" id="ui-pf">
                     <?php foreach (['all' => ['Alle', $total], 'open' => ['Offen', $counts['open']], 'ok' => ['Erfüllt', $counts['ok']], 'mid' => ['Teilweise', $counts['mid']], 'bad' => ['Nicht erfüllt', $counts['bad']], 'na' => ['Nicht anwendbar', $counts['na']]] as $k => [$label, $n]): ?>
                         <option value="<?= $k ?>"><?= $e($label) ?> (<?= (int) $n ?>)</option>
                     <?php endforeach; ?>
@@ -43,7 +45,7 @@ foreach ($steps as $s) {
         </div>
         <div class="ui-bar-end">
             <span class="ui-bar-count" id="ui-pcount" role="status" aria-live="polite"></span>
-            <a class="btn btn-default" href="#" onclick="window.print();return false;"><i class="rex-icon fa-print"></i> Drucken / als PDF</a>
+            <a class="rex-button" href="#" data-bitv-print><i class="rex-icon fa-solid fa-print"></i> Drucken / als PDF</a>
         </div>
     </div>
     <details class="ui-help hidden-print">
@@ -83,7 +85,7 @@ foreach ($steps as $s) {
     </section>
     <?php endforeach; ?>
 </div>
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var rows = Array.prototype.slice.call(document.querySelectorAll('.ui-plist tbody tr')), f = 'all', q = '', info = document.getElementById('ui-pcount');
     function apply() {

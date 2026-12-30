@@ -1,55 +1,50 @@
-/* BITV-Test – Backend. Abzeichenfarben wie im Base Quality Check; Flächen und Text erben von REDAXO (hell und dunkel). */
+/* BITV-Test – Backend. Abzeichenfarben wie im Base Quality Check; Flächen, Text und Linien kommen aus den
+   CSS-Variablen von REDAXO 6, hell und dunkel entstehen damit von selbst. Achtung: 10px sind hier 16 px, Maße darum in px. */
 
-.bitv-addon { --bitv-line: rgba(128, 128, 128, .28); --bitv-soft: rgba(128, 128, 128, .12); --bitv-blue: #4b9ad9; --bitv-link: #2a6fb0; }
-/* Dunkles Backend-Theme: hellere Linkfarbe, damit blaue Schrift lesbar bleibt */
-.rex-theme-dark .bitv-addon, body.rex-theme-dark .bitv-addon { --bitv-blue: #7fb8ec; --bitv-link: #9ccbf3; }
-@media (prefers-color-scheme: dark) { body:not(.rex-theme-light) .bitv-addon { --bitv-blue: #7fb8ec; --bitv-link: #9ccbf3; } }
+.bitv-addon { --bitv-line: var(--rex-color-border); --bitv-soft: var(--rex-color-surface-muted); --bitv-blue: var(--rex-color-link); --bitv-link: var(--rex-color-link); }
 
 /* Prozent-Abzeichen (Menü, Tabs, Tabellen) */
-.bitv-badge { float: right; min-width: 3.75rem; margin-left: .75rem; padding: .2rem .55rem; border-radius: .25rem; color: #fff; font-size: .75em; font-weight: 700; line-height: 1.4; text-align: center; }
+.bitv-badge { float: right; min-width: 37.5px; margin-left: 7.5px; padding: 2px 5.5px; border-radius: 2.5px; color: #fff; font-size: .75em; font-weight: 700; line-height: 1.4; text-align: center; }
 .bitv-badge-none { background: #8a8f95; --c: #8a8f95; }
-.bitv-badge-0    { background: #d9534f; --c: #d9534f; }
+.bitv-badge-0    { background: #b52b27; --c: #d9534f; }
 .bitv-badge-25   { background: #cfb550; --c: #cfb550; }
-.bitv-badge-50   { background: #4b9ad9; --c: #4b9ad9; }
+.bitv-badge-50   { background: #1f6aa5; --c: #4b9ad9; }
 .bitv-badge-75   { background: #72b897; --c: #72b897; }
-.bitv-badge-100  { background: #3c9a6e; --c: #3c9a6e; }
+.bitv-badge-100  { background: #27704e; --c: #3c9a6e; }
 /* Status als schlichter Text (keine Pills): Farbe nur an der Schrift */
 .bitv-addon .bitv-chip, .bitv-addon .label {
     display: inline; padding: 0; border: 0; background: none; color: inherit; font-size: inherit; font-weight: 400; line-height: inherit; white-space: nowrap; text-shadow: none;
 }
 .bitv-addon .bitv-chip::before, .bitv-addon .label::before { content: none; }
-.bitv-chip-bad { color: #e0605c !important; }
-.bitv-chip-warn { color: #c99a1f !important; }
-.bitv-chip-ok { color: #3c9a6e !important; }
+.bitv-chip-bad { color: var(--rex-color-danger-text) !important; }
+.bitv-chip-warn { color: var(--rex-color-warning-text) !important; }
+.bitv-chip-ok { color: var(--rex-color-success-text) !important; }
 .bitv-chip-none, .bitv-chip-off { opacity: .7; }
-.rex-theme-dark .bitv-chip-bad, body.rex-theme-dark .bitv-chip-bad { color: #f08a86 !important; }
-.rex-theme-dark .bitv-chip-warn, body.rex-theme-dark .bitv-chip-warn { color: #e3bb4a !important; }
-.rex-theme-dark .bitv-chip-ok, body.rex-theme-dark .bitv-chip-ok { color: #6fcf9f !important; }
 
 .bitv-addon .bitv-version { font-weight: 400; opacity: .7; }
 
 /* Statusleiste über allen Tabs */
-.bitv-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin: 0 0 1.5rem; padding: 0 0 .75rem 1rem; border-bottom: 1px solid var(--bitv-line); font-size: 1.3rem; }
-.bitv-topbar-text { display: inline-flex; align-items: center; gap: .6rem; }
+.bitv-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7.5px 15px; margin: 0 0 15px; padding: 0 0 7.5px 10px; border-bottom: 1px solid var(--bitv-line); font-size: 13px; }
+.bitv-topbar-text { display: inline-flex; align-items: center; gap: 6px; }
 .bitv-topbar-text .rex-icon { opacity: .6; }
-.bitv-topbar > span:last-child { display: inline-flex; flex-wrap: wrap; gap: .5rem; }
+.bitv-topbar > span:last-child { display: inline-flex; flex-wrap: wrap; gap: 5px; }
 
 /* Aktionen (Bericht): eine Zeile */
-.bitv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.5rem; }
-.bitv-actions .btn { border: 1px solid var(--bitv-line); }
-.bitv-addon .alert { margin-bottom: 1.5rem; }
+.bitv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 15px; }
+.bitv-actions .rex-button { border: 1px solid var(--bitv-line); }
+.bitv-addon .alert { margin-bottom: 15px; }
 .bitv-actions form { display: inline-flex; margin: 0; }
 
 /* Dashboard: Karten */
-.bitv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.bitv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 12.5px; }
 .bitv-card { margin: 0; }
-.bitv-card .panel-body { padding: 1.25rem 1.4rem; height: 100%; }
-.bitv-card h3 { margin: 0 0 .7rem; font-size: .8rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .65; }
-.bitv-big { margin: 0; font-size: 2.4rem; line-height: 1.1; }
-.bitv-big small { font-size: 1rem; opacity: .7; }
-.bitv-sub { margin: .6rem 0 0; font-size: .9em; opacity: .75; }
-.bitv-card-ring .panel-body { display: flex; align-items: center; gap: 1.25rem; }
-.bitv-card-ring h3 { margin-bottom: .4rem; }
+.bitv-card .panel-body { padding: 12.5px 14px; height: 100%; }
+.bitv-card h3 { margin: 0 0 7px; font-size: 8px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .65; }
+.bitv-big { margin: 0; font-size: 24px; line-height: 1.1; }
+.bitv-big small { font-size: 10px; opacity: .7; }
+.bitv-sub { margin: 6px 0 0; font-size: .9em; opacity: .75; }
+.bitv-card-ring .panel-body { display: flex; align-items: center; gap: 12.5px; }
+.bitv-card-ring h3 { margin-bottom: 4px; }
 .bitv-card-ring p { margin: 0; font-size: .9em; opacity: .75; }
 .bitv-ring { flex: none; width: 112px; height: 112px; }
 .bitv-ring-track { fill: none; stroke: rgba(128, 128, 128, .25); stroke-width: 10; }
@@ -63,28 +58,28 @@
 .bitv-ring-text { font-size: 26px; fill: currentColor; }
 
 /* Balken */
-.bitv-bar { display: block; height: .75rem; border-radius: .375rem; background: rgba(128, 128, 128, .22); overflow: hidden; }
+.bitv-bar { display: block; height: 7.5px; border-radius: 3.75px; background: rgba(128, 128, 128, .22); overflow: hidden; }
 .bitv-bar-fill { display: block; height: 100%; float: none; }
 .bitv-fill-neutral { background: var(--bitv-blue); }
 .bitv-bar-fill.bitv-badge-none { background: transparent; }
 
 /* Dashboard: Prinzipien und nächste Schritte */
-.bitv-prows { padding: .25rem 1rem; }
-.bitv-prow { display: grid; grid-template-columns: minmax(150px, 1.1fr) 2fr 4.5rem; align-items: center; gap: 1rem; padding: .9rem .25rem; border-bottom: 1px solid var(--bitv-line); color: inherit; text-decoration: none; }
+.bitv-prows { padding: 2.5px 10px; }
+.bitv-prow { display: grid; grid-template-columns: minmax(150px, 1.1fr) 2fr 45px; align-items: center; gap: 10px; padding: 9px 2.5px; border-bottom: 1px solid var(--bitv-line); color: inherit; text-decoration: none; }
 .bitv-prow:last-child { border-bottom: 0; }
 .bitv-prow:hover, .bitv-prow:focus { background: var(--bitv-soft); color: inherit; text-decoration: none; }
 .bitv-prow-name small { display: block; font-size: .8em; opacity: .7; }
 .bitv-prow-q { text-align: right; }
 .bitv-prow .bitv-badge, .bitv-table .bitv-badge { float: none; display: inline-block; margin: 0; }
 
-.bitv-next { padding: .25rem 1rem; }
-.bitv-next-item { display: flex; gap: .9rem; align-items: flex-start; padding: .9rem .25rem; border-bottom: 1px solid var(--bitv-line); color: inherit; text-decoration: none; }
+.bitv-next { padding: 2.5px 10px; }
+.bitv-next-item { display: flex; gap: 9px; align-items: flex-start; padding: 9px 2.5px; border-bottom: 1px solid var(--bitv-line); color: inherit; text-decoration: none; }
 .bitv-next-item:last-child { border-bottom: 0; }
 .bitv-next-item:hover, .bitv-next-item:focus { background: var(--bitv-soft); color: inherit; text-decoration: none; }
-.bitv-next-item .rex-icon { flex: none; width: 2.2rem; height: 2.2rem; line-height: 2.2rem; border-radius: 50%; background: rgba(75, 154, 217, .16); color: var(--bitv-blue); text-align: center; }
+.bitv-next-item .rex-icon { flex: none; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: rgba(75, 154, 217, .16); color: var(--bitv-blue); text-align: center; }
 .bitv-next-item small { display: block; opacity: .7; }
-.bitv-note { margin: .5rem 0 2rem; font-size: .9em; opacity: .7; }
-.bitv-note .rex-icon { margin-right: .4rem; }
+.bitv-note { margin: 5px 0 20px; font-size: .9em; opacity: .7; }
+.bitv-note .rex-icon { margin-right: 4px; }
 
 /* Checkliste (Aufbau wie im Base Quality Check) */
 .bitv-steps { width: 100%; margin-bottom: 0; table-layout: fixed; }
@@ -93,38 +88,38 @@
 .bitv-col-status { width: 64px; text-align: center; }
 .bitv-col-rating { width: 250px; }
 .bitv-steps .bitv-col-rating select { width: 100%; }
-.bitv-level { display: inline-block; margin-top: .45rem; padding: .3em .7em; font-size: .85rem; font-weight: 600; }
+.bitv-level { display: inline-block; margin-top: 4.5px; padding: .3em .7em; font-size: 8.5px; font-weight: 600; }
 .bitv-steps .bitv-col-status .rex-icon { font-size: 22px; line-height: 1.2; }
-.bitv-st-open { color: #8a8f95; }
-.bitv-st-ok { color: #3c9a6e; }
-.bitv-st-mid { color: #cfb550; }
-.bitv-st-bad { color: #d9534f; }
-.bitv-st-na { color: #8a8f95; }
+.bitv-st-open { color: var(--rex-color-text-muted); }
+.bitv-st-ok { color: var(--rex-color-success-text); }
+.bitv-st-mid { color: var(--rex-color-warning-text); }
+.bitv-st-bad { color: var(--rex-color-danger-text); }
+.bitv-st-na { color: var(--rex-color-text-muted); }
 .bitv-step-title { font-size: 1.05em; }
-.bitv-note-indicator { margin-left: .4rem; color: var(--bitv-blue); }
-.bitv-goal { margin: .3rem 0 0; max-width: 75ch; opacity: .75; }
-.bitv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; margin-top: .45rem; font-size: .85em; opacity: .85; }
+.bitv-note-indicator { margin-left: 4px; color: var(--bitv-blue); }
+.bitv-goal { margin: 3px 0 0; max-width: 75ch; opacity: .75; }
+.bitv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2.5px 10px; margin-top: 4.5px; font-size: .85em; opacity: .85; }
 .bitv-meta > span { opacity: .75; }
 .bitv-meta .bitv-auto { opacity: 1; color: var(--bitv-blue); }
-.bitv-details-toggle { display: inline-flex; align-items: flex-start; gap: .4rem; padding: 0; color: var(--bitv-blue); font: inherit; text-align: left; white-space: normal; }
+.bitv-details-toggle { display: inline-flex; align-items: flex-start; gap: 4px; padding: 0; color: var(--bitv-blue); font: inherit; text-align: left; white-space: normal; }
 .bitv-details-toggle:hover, .bitv-details-toggle:focus { text-decoration: none; opacity: .85; }
 .bitv-details-toggle .rex-icon { margin-top: .2em; transition: transform .15s ease-in-out; }
 .bitv-details-toggle[aria-expanded="true"] .rex-icon { transform: rotate(90deg); }
-.bitv-details { margin-top: .85rem; padding: 1rem 1.25rem; border-left: 3px solid var(--bitv-blue); background: rgba(75, 154, 217, .08); overflow-wrap: anywhere; }
+.bitv-details { margin-top: 8.5px; padding: 10px 12.5px; border-left: 3px solid var(--bitv-blue); background: rgba(75, 154, 217, .08); overflow-wrap: anywhere; }
 .bitv-details.collapsing { height: auto !important; overflow: visible; transition: none; }
-.bitv-details h4 { margin: 1rem 0 .4rem; font-size: 1em; font-weight: 700; }
+.bitv-details h4 { margin: 10px 0 4px; font-size: 1em; font-weight: 700; }
 .bitv-details h4:first-child { margin-top: 0; }
-.bitv-details p { margin: 0 0 .5rem; }
+.bitv-details p { margin: 0 0 5px; }
 .bitv-footer { text-align: right; }
 
 /* Frontend prüfen: Läufe, Filter, gruppierte Befunde */
-.bitv-run .panel-body { min-height: 11rem; }
-.bitv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 1.25rem; }
-.bitv-ok { margin: 0; padding: 1rem 1.25rem; border-left: 3px solid #3c9a6e; background: rgba(60, 154, 110, .1); }
-.bitv-ok .rex-icon { margin-right: .4rem; color: #3c9a6e; }
-.bitv-groups { display: flex; flex-direction: column; gap: .6rem; }
+.bitv-run .panel-body { min-height: 110px; }
+.bitv-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 12.5px; }
+.bitv-ok { margin: 0; padding: 10px 12.5px; border-left: 3px solid #3c9a6e; background: rgba(60, 154, 110, .1); }
+.bitv-ok .rex-icon { margin-right: 4px; color: #3c9a6e; }
+.bitv-groups { display: flex; flex-direction: column; gap: 6px; }
 .bitv-group { border: 1px solid var(--bitv-line); border-radius: 4px; overflow: hidden; }
-.bitv-group-head { display: grid; grid-template-columns: auto 1fr auto 1.5rem; align-items: center; gap: .9rem; width: 100%; padding: .85rem 1rem; border: 0; background: var(--bitv-soft); color: inherit; text-align: left; }
+.bitv-group-head { display: grid; grid-template-columns: auto 1fr auto 15px; align-items: center; gap: 9px; width: 100%; padding: 8.5px 10px; border: 0; background: var(--bitv-soft); color: inherit; text-align: left; }
 .bitv-group-head:hover, .bitv-group-head:focus { background: rgba(128, 128, 128, .2); }
 .bitv-group-title small { display: block; font-size: .8em; opacity: .7; }
 .bitv-group-count { font-size: .9em; opacity: .8; white-space: nowrap; }
@@ -132,32 +127,32 @@
 .bitv-group-head[aria-expanded="true"] .rex-icon { transform: rotate(180deg); }
 .bitv-group-body { padding: 0; }
 .bitv-group-body.collapsing { height: auto !important; overflow: visible; transition: none; }
-.bitv-fix { margin: 0; padding: .9rem 1rem; border-bottom: 1px solid var(--bitv-line); background: rgba(75, 154, 217, .08); }
+.bitv-fix { margin: 0; padding: 9px 10px; border-bottom: 1px solid var(--bitv-line); background: rgba(75, 154, 217, .08); }
 .bitv-occ { margin: 0; table-layout: fixed; }
-.bitv-occ > tbody > tr > td { padding: .75rem 1rem; vertical-align: top; }
+.bitv-occ > tbody > tr > td { padding: 7.5px 10px; vertical-align: top; }
 .bitv-occ-page { width: 32%; overflow-wrap: anywhere; }
-.bitv-sel { display: block; margin-top: .3rem; font-size: .8rem; overflow-wrap: anywhere; }
-.bitv-details-inline { margin-top: .4rem; }
+.bitv-sel { display: block; margin-top: 3px; font-size: 8px; overflow-wrap: anywhere; }
+.bitv-details-inline { margin-top: 4px; }
 .bitv-details-inline summary { cursor: pointer; color: var(--bitv-blue); }
-.bitv-details-inline pre { margin: .4rem 0 0; white-space: pre-wrap; word-break: break-all; }
+.bitv-details-inline pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-all; }
 
 /* Prüfbericht und Erklärung: weißes Blatt, auch im dunklen Backend lesbar */
-.bitv-sheet { margin-bottom: 2rem; }
+.bitv-sheet { margin-bottom: 20px; }
 .bitv-sheet table, .bitv-sheet tbody, .bitv-sheet tr, .bitv-sheet td, .bitv-sheet th { background: #fff !important; color: #1f2933 !important; }
 .bitv-sheet th { font-weight: 600; }
 .bitv-sheet a { color: #1d4f91; }
-.bitv-decl-preview { max-width: 72ch; padding: 1.5rem 1.75rem; border-radius: 4px; background: #fff; color: #1f2933; line-height: 1.6; }
-.bitv-decl-preview h1 { margin: 0 0 1rem; font-size: 1.6rem; color: #1f2933; }
-.bitv-decl-preview h2 { margin: 1.6rem 0 .5rem; font-size: 1.15rem; color: #1f2933; }
+.bitv-decl-preview { max-width: 72ch; padding: 15px 17.5px; border-radius: 4px; background: #fff; color: #1f2933; line-height: 1.6; }
+.bitv-decl-preview h1 { margin: 0 0 10px; font-size: 16px; color: #1f2933; }
+.bitv-decl-preview h2 { margin: 16px 0 5px; font-size: 11.5px; color: #1f2933; }
 .bitv-decl-preview p, .bitv-decl-preview li { color: #1f2933; }
 .bitv-decl-preview a { color: #1d4f91; }
-.bitv-list { padding-left: 1.2rem; }
+.bitv-list { padding-left: 12px; }
 
 @media print {
     .bitv-topbar, .bitv-actions, .hidden-print { display: none !important; }
     .bitv-sheet { border: 0 !important; padding: 0 !important; }
-    .bitv-addon .panel, .bitv-addon .panel-body, .bitv-addon .panel-heading, .bitv-addon .table, .bitv-addon .table td, .bitv-addon .table th { background: #fff !important; color: #000 !important; border-color: #ccc !important; box-shadow: none !important; }
-    .bitv-addon .panel { break-inside: auto; }
+    .bitv-addon .rex-section, .bitv-addon .rex-section-body, .bitv-addon .rex-section-header, .bitv-addon .rex-table, .bitv-addon .rex-table td, .bitv-addon .rex-table th { background: #fff !important; color: #000 !important; border-color: #ccc !important; box-shadow: none !important; }
+    .bitv-addon .rex-section { break-inside: auto; }
     .bitv-addon tr { break-inside: avoid; }
 }
 
@@ -179,277 +174,222 @@
 /* Sitemap */
 .bitv-cards-small { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .bitv-card-btn { display: block; width: 100%; text-align: left; padding: 0; cursor: pointer; }
-.bitv-card-btn .panel-body { display: block; padding: 1rem 1.2rem; }
-.bitv-card-btn .bitv-big { display: block; font-size: 2rem; }
+.bitv-card-btn .panel-body { display: block; padding: 10px 12px; }
+.bitv-card-btn .bitv-big { display: block; font-size: 20px; }
 .bitv-card-btn:hover, .bitv-card-btn:focus { border-color: var(--bitv-blue); }
-.bitv-sm-tools { display: flex; gap: .75rem; align-items: center; }
-.bitv-sm-tools .form-control { max-width: 24rem; }
+.bitv-sm-tools { display: flex; gap: 7.5px; align-items: center; }
+.bitv-sm-tools .rex-input { max-width: 240px; }
 .bitv-sitemap > tbody > tr > td { vertical-align: middle; }
-.bitv-sm-name .rex-icon { margin-right: .5rem; opacity: .6; }
+.bitv-sm-name .rex-icon { margin-right: 5px; opacity: .6; }
 .bitv-sm-actions { white-space: nowrap; }
 
 /* Sitemap: aufklappbare Befunde */
-.bitv-detail > td { padding: .25rem 1rem 1rem 3rem !important; background: var(--bitv-soft); }
+.bitv-detail > td { padding: 2.5px 10px 10px 30px !important; background: var(--bitv-soft); }
 .bitv-detail-list { margin: 0; padding: 0; list-style: none; }
-.bitv-detail-list li { padding: .6rem 0; border-top: 1px solid var(--bitv-line); }
+.bitv-detail-list li { padding: 6px 0; border-top: 1px solid var(--bitv-line); }
 .bitv-detail-list li:first-child { border-top: 0; }
-.bitv-st-warn { color: #c99a1f; }
-.rex-theme-dark .bitv-st-warn, body.rex-theme-dark .bitv-st-warn { color: #e3bb4a; }
-.bitv-st-ok { color: #3c9a6e; }
-.rex-theme-dark .bitv-st-ok, body.rex-theme-dark .bitv-st-ok { color: #6fcf9f; }
-.bitv-usage { margin-top: .4rem; font-size: .85em; }
+.bitv-st-warn { color: var(--rex-color-warning-text); }
+.bitv-st-ok { color: var(--rex-color-success-text); }
+.bitv-usage { margin-top: 4px; font-size: .85em; }
 .bitv-usage summary { cursor: pointer; opacity: .8; }
-.bitv-usage details > div { padding: .15rem 0 .15rem 1rem; }
+.bitv-usage details > div { padding: 1.5px 0 1.5px 10px; }
 a.bitv-card-btn { display: block; color: inherit; text-decoration: none; }
 a.bitv-card-btn:hover, a.bitv-card-btn:focus { color: inherit; text-decoration: none; border-color: var(--bitv-blue); }
 .bitv-card-btn.is-active { border-color: var(--bitv-blue); box-shadow: inset 0 -3px 0 var(--bitv-blue); }
-.bitv-media-file { display: flex; align-items: center; gap: .9rem; min-width: 18rem; }
+.bitv-media-file { display: flex; align-items: center; gap: 9px; min-width: 180px; }
 .bitv-thumb { flex: none; display: flex; align-items: center; justify-content: center; width: 64px; height: 48px; border: 1px solid var(--bitv-line); border-radius: 3px; background: var(--bitv-soft); overflow: hidden; }
 .bitv-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.bitv-thumb-icon .rex-icon { font-size: 1.6rem; opacity: .6; }
+.bitv-thumb-icon .rex-icon { font-size: 16px; opacity: .6; }
 .bitv-media-name { min-width: 0; overflow-wrap: anywhere; }
 
 /* Automatisches Speichern: kleine Rückmeldung unten rechts */
-.bitv-autosave { position: fixed; right: 1.5rem; bottom: 1.5rem; z-index: 2000; padding: .5rem 1rem; border-radius: 3px; background: #1f2933; color: #fff; font-size: .9rem; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
+.bitv-autosave { position: fixed; right: 15px; bottom: 15px; z-index: 2000; padding: 5px 10px; border-radius: 3px; background: #1f2933; color: #fff; font-size: 9px; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .bitv-autosave.is-visible { opacity: 1; transform: none; }
 .bitv-autosave.is-ok { background: #2f7d5b; }
 .bitv-autosave.is-error { background: #b3413d; }
 
-.bitv-col-level { width: 4.5rem; white-space: nowrap; }
-
-/* Auswahlfelder, Haken und Optionsfelder im ganzen AddOn */
-.bitv-addon select:not([multiple]):not([size]), .bitv-addon select.form-control:not([multiple]):not([size]) {
-    -webkit-appearance: none; appearance: none; height: 38px; padding: 0 2.25rem 0 .85rem; border-radius: 4px; cursor: pointer;
-    border: 1px solid color-mix(in srgb, currentColor 28%, transparent) !important;
-    background-color: color-mix(in srgb, currentColor 6%, transparent) !important;
-    background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%) !important;
-    background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50% !important; background-size: 5px 5px, 5px 5px !important; background-repeat: no-repeat !important;
-    color: inherit; box-shadow: none; line-height: 1.4; transition: border-color .15s, box-shadow .15s;
-}
-.bitv-addon select:not([multiple]):not([size]):hover { border-color: color-mix(in srgb, currentColor 50%, transparent) !important; }
-.bitv-addon select:not([multiple]):not([size]):focus { outline: 0; border-color: var(--bitv-blue) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitv-blue) 30%, transparent); }
-.bitv-addon select option { color: #1f2933; background: #fff; }
-.bitv-addon select:not([multiple]):not([size]):disabled { opacity: .55; cursor: not-allowed; }
-
-.bitv-addon input[type=checkbox], .bitv-addon input[type=radio] {
-    -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; margin: 0 .5rem 0 0 !important; position: relative; top: 4px; cursor: pointer;
-    border: 1.5px solid color-mix(in srgb, currentColor 45%, transparent); background-color: color-mix(in srgb, currentColor 6%, transparent); transition: background-color .15s, border-color .15s, box-shadow .15s;
-}
-.bitv-addon input[type=checkbox] { border-radius: 4px; }
-.bitv-addon input[type=radio] { border-radius: 50%; }
-.bitv-addon input[type=checkbox]:hover, .bitv-addon input[type=radio]:hover { border-color: var(--bitv-blue); }
-.bitv-addon input[type=checkbox]:checked, .bitv-addon input[type=radio]:checked { background-color: var(--bitv-blue); border-color: var(--bitv-blue); }
-.bitv-addon input[type=checkbox]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.2 3.2L15 6.8' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-size: 100% 100%; }
-.bitv-addon input[type=radio]:checked { background-image: radial-gradient(circle, #fff 0 32%, transparent 36%); }
-.bitv-addon input[type=checkbox]:focus-visible, .bitv-addon input[type=radio]:focus-visible { outline: 0; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitv-blue) 35%, transparent); }
-.bitv-addon input[type=checkbox]:disabled, .bitv-addon input[type=radio]:disabled { opacity: .5; cursor: not-allowed; }
-.bitv-addon .checkbox label, .bitv-addon .radio label { display: inline-flex; align-items: flex-start; gap: 0; padding-left: 0; cursor: pointer; }
-.bitv-addon .checkbox input[type=checkbox], .bitv-addon .radio input[type=radio] { position: relative; top: 2px; margin-left: 0 !important; }
+.bitv-col-level { width: 45px; white-space: nowrap; }
 
 /* WCAG-Stufe (A, AA, AAA) als ruhige Marke mit genug Innenabstand */
 .bitv-addon .label.bitv-level {
-    --c: #8a8f95; display: inline-block; min-width: 3rem; padding: .3rem .75rem; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 4px;
-    background: color-mix(in srgb, var(--c) 14%, transparent); color: inherit; font-size: .8rem; line-height: 1.2; text-align: center; letter-spacing: .02em;
+    --c: #8a8f95; display: inline-block; min-width: 30px; padding: 3px 7.5px; border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); border-radius: 4px;
+    background: color-mix(in srgb, var(--c) 14%, transparent); color: inherit; font-size: 8px; line-height: 1.2; text-align: center; letter-spacing: .02em;
 }
 .bitv-addon .label.bitv-level.label-primary { --c: #4b9ad9; }
 .bitv-addon .label.bitv-level.label-success { --c: #8e6fcf; }
 
 /* Automatisches Speichern: Knopf nur ohne JavaScript, sonst ruhiger Hinweis */
-form.is-autosave .btn-save { display: none; }
-.bitv-autohint { display: inline-flex; align-items: center; gap: .5rem; color: inherit; opacity: .75; font-size: .9rem; }
+form.is-autosave .bitv-save { display: none; }
+.bitv-autohint { display: inline-flex; align-items: center; gap: 5px; color: inherit; opacity: .75; font-size: 9px; }
 .bitv-autohint .rex-icon { color: #3c9a6e; opacity: 1; }
-.bitv-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 1rem; padding: 1rem 1.25rem; }
-.bitv-footer .btn-save + .bitv-autohint { margin-left: 0; }
+.bitv-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 10px 12.5px; }
+.bitv-footer .bitv-save + .bitv-autohint { margin-left: 0; }
 
 /* Prüfart und letzte Änderung je Prüfschritt */
-.bitv-steps th.bitv-col-level, .bitv-steps td.bitv-col-level, .bitv-steps th.bitv-col-status, .bitv-steps td.bitv-col-status { padding-left: 1rem; padding-right: 1rem; text-align: center; }
-.bitv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1.1rem; }
-.bitv-kind { display: inline-flex; align-items: center; gap: .35rem; opacity: .85; }
+.bitv-steps th.bitv-col-level, .bitv-steps td.bitv-col-level, .bitv-steps th.bitv-col-status, .bitv-steps td.bitv-col-status { padding-left: 10px; padding-right: 10px; text-align: center; }
+.bitv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3.5px 11px; }
+.bitv-kind { display: inline-flex; align-items: center; gap: 3.5px; opacity: .85; }
 .bitv-kind-auto { color: #3c9a6e; opacity: 1; }
 .bitv-kind-browser { color: var(--bitv-blue); opacity: 1; }
 .bitv-changed { opacity: .7; }
-.bitv-history { margin: 0 0 1rem; padding-left: 1.1rem; font-size: .9em; }
+.bitv-history { margin: 0 0 10px; padding-left: 11px; font-size: .9em; }
 
 /* Prozent-Abzeichen: nie umbrechen, dunkle Schrift auf hellen Farben (Gelb, Hellgrün) */
-.bitv-badge { white-space: nowrap; min-width: 4rem; }
+.bitv-badge { white-space: nowrap; min-width: 40px; }
 .bitv-badge-25, .bitv-badge-75, .bitv-badge-none { color: #1f2933; }
 .bitv-badge-none { background: #b9bec4; }
 
 /* Dashboard: vier gleich breite, gleich hohe Karten mit einheitlichem Aufbau */
 @media (min-width: 1100px) { .bitv-cards:not(.bitv-cards-small) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .bitv-cards:not(.bitv-cards-small) .bitv-card-ring { grid-column: 1 / -1; }
-.bitv-card-ring .panel-body > div { min-width: 0; max-width: 60rem; }
-.bitv-cards:not(.bitv-cards-small) .bitv-card { min-height: 9.5rem; border-radius: 6px; }
-.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body { display: flex; flex-direction: column; justify-content: flex-start; gap: .15rem; }
+.bitv-card-ring .panel-body > div { min-width: 0; max-width: 600px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card { min-height: 95px; border-radius: 6px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body { display: flex; flex-direction: column; justify-content: flex-start; gap: 1.5px; }
 .bitv-cards:not(.bitv-cards-small) .bitv-card-ring .panel-body { flex-direction: row; justify-content: flex-start; }
-.bitv-cards:not(.bitv-cards-small) .bitv-bar { margin: .5rem 0 .35rem; }
+.bitv-cards:not(.bitv-cards-small) .bitv-bar { margin: 5px 0 3.5px; }
 .bitv-cards:not(.bitv-cards-small) .bitv-sub { margin: 0; line-height: 1.5; }
 
 /* Prozent-Abzeichen in Listen und Tabellen: alle gleich breit */
-.bitv-prow .bitv-badge, .bitv-table .bitv-badge, .bitv-prow-q .bitv-badge { width: 4.75rem; min-width: 4.75rem; text-align: center; }
+.bitv-prow .bitv-badge, .bitv-table .bitv-badge, .bitv-prow-q .bitv-badge { width: 47.5px; min-width: 47.5px; text-align: center; }
 
 /* Prüflauf: ruhige Karten mit großer Kennzahl und Faktenliste */
-[hidden] { display: none !important; }
-.bitv-run-card .panel-body { padding: 1.5rem 1.6rem; }
-.bitv-stat { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 1.25rem; }
-.bitv-stat-num { font-size: 3rem; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
+.bitv-addon [hidden], .bitv-ui[hidden] { display: none !important; }
+.bitv-run-card .panel-body { padding: 15px 16px; }
+.bitv-stat { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12.5px; }
+.bitv-stat-num { font-size: 30px; line-height: 1; font-weight: 300; letter-spacing: -.02em; }
 .bitv-stat-label { opacity: .8; line-height: 1.35; }
 .bitv-stat-label small { opacity: .75; }
-.bitv-facts { display: grid; gap: .5rem; margin: 0 0 1.1rem; padding: 1rem 0; border-top: 1px solid var(--bitv-line); border-bottom: 1px solid var(--bitv-line); }
-.bitv-facts > div { display: flex; justify-content: space-between; gap: 1rem; }
+.bitv-facts { display: grid; gap: 5px; margin: 0 0 11px; padding: 10px 0; border-top: 1px solid var(--bitv-line); border-bottom: 1px solid var(--bitv-line); }
+.bitv-facts > div { display: flex; justify-content: space-between; gap: 10px; }
 .bitv-facts dt { font-weight: 400; opacity: .65; }
 .bitv-facts dd { margin: 0; text-align: right; }
-.bitv-run-note { display: flex; gap: .6rem; margin: 0 0 1.1rem; padding: .6rem .85rem; border-radius: 4px; background: var(--bitv-soft); border: 1px solid var(--bitv-line); font-size: .9em; }
-.bitv-run-label { display: block; margin-bottom: .5rem; font-weight: 400; }
+.bitv-run-note { display: flex; gap: 6px; margin: 0 0 11px; padding: 6px 8.5px; border-radius: 4px; background: var(--bitv-soft); border: 1px solid var(--bitv-line); font-size: .9em; }
+.bitv-run-label { display: block; margin-bottom: 5px; font-weight: 400; }
 .bitv-run-label small { opacity: .65; }
 
 /* Browser-Prüfung */
-.bitv-br-actions { display: flex; gap: .75rem; margin: 1.25rem 0 0; }
-.bitv-br-progress { margin-top: 1.25rem; }
-.bitv-check { margin: 0; padding: 0; list-style: none; display: grid; gap: 1rem; }
-.bitv-check li { display: flex; gap: .85rem; align-items: flex-start; }
-.bitv-check li > .rex-icon { font-size: 1.25rem; margin-top: .1rem; }
-.bitv-check small { display: block; opacity: .65; margin-top: .15rem; }
+.bitv-br-actions { display: flex; gap: 7.5px; margin: 12.5px 0 0; }
+.bitv-br-progress { margin-top: 12.5px; }
+.bitv-check { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.bitv-check li { display: flex; gap: 8.5px; align-items: flex-start; }
+.bitv-check li > .rex-icon { font-size: 12.5px; margin-top: 1px; }
+.bitv-check small { display: block; opacity: .65; margin-top: 1.5px; }
 .bitv-check .is-ok > .rex-icon { color: #3c9a6e; }
 .bitv-check .is-off > .rex-icon { opacity: .5; }
 .bitv-check .is-info > .rex-icon { color: var(--bitv-blue); }
 /* Schweregrad-Schilder in den Befund-Gruppen als ruhiger Text statt farbiger Kasten */
-.bitv-addon .label.label-danger { background: none; color: #e0605c; padding: 0 .5rem 0 0; font-weight: 400; }
-.bitv-addon .label.label-warning { background: none; color: #c99a1f; padding: 0 .5rem 0 0; font-weight: 400; }
-.bitv-addon .label.label-info { background: none; color: var(--bitv-blue); padding: 0 .5rem 0 0; font-weight: 400; }
+.bitv-addon .label.label-danger { background: none; color: var(--rex-color-danger-text); padding: 0 5px 0 0; font-weight: 400; }
+.bitv-addon .label.label-warning { background: none; color: var(--rex-color-warning-text); padding: 0 5px 0 0; font-weight: 400; }
+.bitv-addon .label.label-info { background: none; color: var(--bitv-blue); padding: 0 5px 0 0; font-weight: 400; }
 
 /* Kleine Zählkarten (Sitemap, Browser-Prüfung): Zahl über der Beschriftung */
-.bitv-cards-small .bitv-card .panel-body { display: block; padding: 1rem 1.25rem; }
-.bitv-cards-small .bitv-card .bitv-big { display: block; font-size: 2rem; line-height: 1.1; }
-.bitv-cards-small .bitv-card .bitv-sub { display: block; margin-top: .3rem; }
-
-/* Mehrfachauswahl (Einstellungen): ruhig, flach, im Stil der übrigen Felder */
-.bitv-addon select.bitv-multi {
-    -webkit-appearance: none; appearance: none; width: 100%; padding: .35rem; border-radius: 4px; color: inherit; cursor: default;
-    border: 1px solid color-mix(in srgb, currentColor 28%, transparent) !important;
-    background-color: color-mix(in srgb, currentColor 6%, transparent) !important; background-image: none !important;
-}
-.bitv-addon select.bitv-multi:focus { outline: 0; border-color: var(--bitv-blue) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--bitv-blue) 30%, transparent); }
-.bitv-addon select.bitv-multi option { padding: .3rem .6rem; border-radius: 3px; color: inherit; background: transparent; }
-.bitv-addon select.bitv-multi option:checked { background-color: var(--bitv-blue); color: #fff; }
-
-/* Haken mit Beschriftung: Kästchen links, Text und Hinweis fließen daneben */
-.bitv-addon .checkbox, .bitv-addon .radio { margin: 0 0 .85rem; }
-.bitv-addon .checkbox label, .bitv-addon .radio label { display: block; position: relative; padding-left: 2rem; line-height: 1.45; cursor: pointer; }
-.bitv-addon .checkbox input[type=checkbox], .bitv-addon .radio input[type=radio] { position: absolute; left: 0; top: .1rem; margin: 0 !important; }
-.bitv-addon .checkbox label > .text-muted, .bitv-addon .radio label > .text-muted { display: block; margin-top: .15rem; font-size: .9em; }
-
-/* Haken und Optionsfelder überall: fester Abstand zum Text (REDAXO rechnet rem klein), kräftiges Blau für gut sichtbaren Haken */
-.bitv-addon .checkbox label, .bitv-addon .radio label { padding-left: 32px !important; }
-.bitv-addon .checkbox input[type=checkbox], .bitv-addon .radio input[type=radio] { top: 1px !important; }
-.bitv-addon label > input[type=checkbox], .bitv-addon label > input[type=radio] { margin-right: 12px !important; }
-.bitv-addon .checkbox label > input[type=checkbox], .bitv-addon .radio label > input[type=radio] { margin-right: 0 !important; }
-.bitv-addon input[type=checkbox]:checked, .bitv-addon input[type=radio]:checked { background-color: #2563eb; border-color: #2563eb; }
+.bitv-cards-small .bitv-card .panel-body { display: block; padding: 10px 12.5px; }
+.bitv-cards-small .bitv-card .bitv-big { display: block; font-size: 20px; line-height: 1.1; }
+.bitv-cards-small .bitv-card .bitv-sub { display: block; margin-top: 3px; }
 
 /* Während ein neuer Lauf läuft, sind die Angaben zum vorigen Lauf nicht mehr aktuell und werden ausgeblendet */
 .bitv-run-card.is-running .bitv-facts, .bitv-run-card.is-running .bitv-run-note { display: none; }
 
 /* Befunde aus der Browser-Prüfung: aufklappbare Gruppen */
-.bitv-bgroup { margin: 0 0 .6rem; border: 1px solid var(--bitv-line); border-radius: 4px; }
-.bitv-bgroup > summary { display: flex; align-items: center; gap: .6rem; padding: .75rem 1rem; cursor: pointer; list-style: none; }
+.bitv-bgroup { margin: 0 0 6px; border: 1px solid var(--bitv-line); border-radius: 4px; }
+.bitv-bgroup > summary { display: flex; align-items: center; gap: 6px; padding: 7.5px 10px; cursor: pointer; list-style: none; }
 .bitv-bgroup > summary::-webkit-details-marker { display: none; }
 .bitv-bgroup-count { margin-left: auto; opacity: .7; font-size: .9em; }
 .bitv-bgroup[open] > summary { border-bottom: 1px solid var(--bitv-line); }
 .bitv-bgroup .table { margin: 0; }
 
-.bitv-h3 { margin: 2rem 0 1rem; font-size: 1.6rem; }
-.bitv-md { max-width: 90rem; }
+.bitv-h3 { margin: 20px 0 10px; font-size: 16px; }
+.bitv-md { max-width: 900px; }
 
-.bitv-bgroup-text { margin: 0; padding: .75rem 1rem; color: var(--bitv-muted, #52606d); border-bottom: 1px solid var(--bitv-line); }
-.bitv-snip { display: block; white-space: pre-wrap; word-break: break-all; font-size: 1.2rem; padding: .4rem .6rem; }
-.bitv-sel-line { display: block; margin-top: .3rem; font-size: 1.15rem; opacity: .7; }
+.bitv-bgroup-text { margin: 0; padding: 7.5px 10px; color: var(--bitv-muted, #52606d); border-bottom: 1px solid var(--bitv-line); }
+.bitv-snip { display: block; white-space: pre-wrap; word-break: break-all; font-size: 12px; padding: 4px 6px; }
+.bitv-sel-line { display: block; margin-top: 3px; font-size: 11.5px; opacity: .7; }
 .bitv-occ th { font-weight: 600; }
 
-.bitv-running .rex-icon { margin-right: .4rem; }
+.bitv-running .rex-icon { margin-right: 4px; }
 
-.bitv-card .bitv-link { margin: .8rem 0 0; font-size: 1.3rem; }
+.bitv-card .bitv-link { margin: 8px 0 0; font-size: 13px; }
 
 /* Einstellungen: Zeilen mit Beschreibung links und Feld rechts */
-.bitv-sets { padding: 0 1.5rem; }
-.bitv-set { display: grid; grid-template-columns: minmax(18rem, 30%) minmax(0, 1fr); gap: 1rem 3rem; padding: 1.5rem 0; border-top: 1px solid var(--bitv-line); }
+.bitv-sets { padding: 0 15px; }
+.bitv-set { display: grid; grid-template-columns: minmax(180px, 30%) minmax(0, 1fr); gap: 10px 30px; padding: 15px 0; border-top: 1px solid var(--bitv-line); }
 .bitv-set:first-child { border-top: 0; }
-.bitv-set label { display: block; margin: 0 0 .3rem; font-weight: 500; font-size: 1.4rem; }
-.bitv-set .help-block { margin: 0; font-size: 1.25rem; }
-.bitv-set textarea.form-control { resize: vertical; min-height: 6rem; }
-.bitv-set select.bitv-multi { max-width: 70rem; }
-@media (max-width: 900px) { .bitv-set { grid-template-columns: 1fr; gap: .75rem; } }
+.bitv-set label { display: block; margin: 0 0 3px; font-weight: 500; font-size: 14px; }
+.bitv-set .help-block { margin: 0; font-size: 12.5px; }
+.bitv-set textarea.rex-input { resize: vertical; min-height: 60px; }
+.bitv-set select.bitv-multi { max-width: 700px; }
+@media (max-width: 900px) { .bitv-set { grid-template-columns: 1fr; gap: 7.5px; } }
 
-.bitv-set .bitv-narrow { max-width: 40rem; }
-.bitv-set .bitv-num { max-width: 12rem; }
+.bitv-set .bitv-narrow { max-width: 400px; }
+.bitv-set .bitv-num { max-width: 120px; }
 .bitv-set .checkbox:first-child { margin-top: 0; }
 
-/* Artikel-Tab „Barrierefreiheit“: Befunde als Karten (REDAXO rechnet mit 1rem = 10px) */
-.bitv-find-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6rem 2rem; margin: 0 0 2.4rem; }
-.bitv-find-summary > strong { font-size: 2.6rem; font-weight: 400; }
-.bitv-find-numbers { font-size: 1.6rem; }
-.bitv-find-h { display: inline-block; margin: 0; font-size: 2rem; font-weight: 400; }
-.bitv-find-h small { font-size: 1.5rem; opacity: .65; }
-h4.bitv-find-h { display: block; margin: 3.2rem 0 1.6rem; }
-.bitv-finds { display: grid; grid-template-columns: 1fr; gap: 1.2rem; margin-bottom: 1rem; }
-.bitv-find { display: flex; flex-direction: column; background: var(--bitv-soft); border: 1px solid var(--bitv-line); border-left: 4px solid var(--bitv-line); border-radius: 3px; padding: 1.4rem 1.8rem 1.4rem; }
+/* Artikel-Tab „Barrierefreiheit“: Befunde als Karten (REDAXO rechnet mit 10px = 10px) */
+.bitv-find-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin: 0 0 24px; }
+.bitv-find-summary > strong { font-size: 26px; font-weight: 400; }
+.bitv-find-numbers { font-size: 16px; }
+.bitv-find-h { display: inline-block; margin: 0; font-size: 20px; font-weight: 400; }
+.bitv-find-h small { font-size: 15px; opacity: .65; }
+h4.bitv-find-h { display: block; margin: 32px 0 16px; }
+.bitv-finds { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 10px; }
+.bitv-find { display: flex; flex-direction: column; background: var(--bitv-soft); border: 1px solid var(--bitv-line); border-left: 4px solid var(--bitv-line); border-radius: 3px; padding: 14px 18px 14px; }
 .bitv-find-bad { border-left-color: #d9534f; }
 .bitv-find-warn { border-left-color: #cfb550; }
-.bitv-find-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin-bottom: .8rem; }
-.bitv-find-badge { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .05em; }
-.bitv-find-bad .bitv-find-badge { color: #e0605c; }
-.bitv-find-warn .bitv-find-badge { color: #c99a1f; }
-.rex-theme-dark .bitv-find-warn .bitv-find-badge, body.rex-theme-dark .bitv-find-warn .bitv-find-badge { color: #e3bb4a; }
-.bitv-find-title { font-size: 1.6rem; font-weight: 600; }
-.bitv-find-count { background: var(--bitv-line); border-radius: 1rem; padding: 0 .9rem; font-size: 1.2rem; }
-.bitv-find-src { margin-left: auto; font-size: 1.2rem; opacity: .6; }
-.bitv-find-msg { margin: 0 0 1rem; font-size: 1.4rem; opacity: .85; }
-.bitv-find-code { margin: 0 0 1rem; }
-.bitv-find-code > summary { cursor: pointer; font-size: 1.25rem; opacity: .75; }
-.bitv-find-code .bitv-snip { display: block; margin-top: .8rem; white-space: pre-wrap; word-break: break-all; }
-.bitv-find-actions { margin-top: auto; padding-top: 1rem; display: flex; justify-content: flex-end; }
+.bitv-find-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-bottom: 8px; }
+.bitv-find-badge { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+.bitv-find-bad .bitv-find-badge { color: var(--rex-color-danger-text); }
+.bitv-find-warn .bitv-find-badge { color: var(--rex-color-warning-text); }
+.bitv-find-title { font-size: 16px; font-weight: 600; }
+.bitv-find-count { background: var(--bitv-line); border-radius: 10px; padding: 0 9px; font-size: 12px; }
+.bitv-find-src { margin-left: auto; font-size: 12px; opacity: .6; }
+.bitv-find-msg { margin: 0 0 10px; font-size: 14px; opacity: .85; }
+.bitv-find-code { margin: 0 0 10px; }
+.bitv-find-code > summary { cursor: pointer; font-size: 12.5px; opacity: .75; }
+.bitv-find-code .bitv-snip { display: block; margin-top: 8px; white-space: pre-wrap; word-break: break-all; }
+.bitv-find-actions { margin-top: auto; padding-top: 10px; display: flex; justify-content: flex-end; }
 
-/* Prüfbericht: zweispaltig, rechts Auswahl der Bereiche und Aktionen (REDAXO rechnet mit 1rem = 10px) */
-.bitv-report-layout { display: grid; grid-template-columns: minmax(0, 1fr) 30rem; gap: 2.4rem; align-items: start; }
-.bitv-report-side { position: sticky; top: 1.6rem; }
-.bitv-sec-list { list-style: none; margin: 0 0 1.6rem; padding: 0; }
-.bitv-sec-list li { padding: .5rem 0; }
-.bitv-sec-list label { display: flex; align-items: center; gap: .8rem; margin: 0; font-weight: 400; cursor: pointer; }
-.bitv-side-actions { display: flex; flex-direction: column; gap: .8rem; border-top: 1px solid var(--bitv-line, rgba(128,128,128,.28)); padding-top: 1.6rem; }
-.bitv-side-actions .btn, .bitv-side-actions form { width: 100%; }
-.bitv-side-actions form .btn { width: 100%; text-align: left; }
-.bitv-side-actions .btn { text-align: left; }
+/* Prüfbericht: zweispaltig, rechts Auswahl der Bereiche und Aktionen (REDAXO rechnet mit 10px = 10px) */
+.bitv-report-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.bitv-report-side { position: sticky; top: 16px; }
+.bitv-sec-list { list-style: none; margin: 0 0 16px; padding: 0; }
+.bitv-sec-list li { padding: 5px 0; }
+.bitv-sec-list label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
+.bitv-side-actions { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--bitv-line, rgba(128,128,128,.28)); padding-top: 16px; }
+.bitv-side-actions .rex-button, .bitv-side-actions form { width: 100%; }
+.bitv-side-actions form .rex-button { width: 100%; text-align: left; }
+.bitv-side-actions .rex-button { text-align: left; }
 @media (max-width: 1100px) { .bitv-report-layout { grid-template-columns: 1fr; } .bitv-report-side { position: static; order: -1; } }
 @media print { .bitv-report-layout { display: block; } }
 
 /* Einstellungen → Sicherung und Übernahme */
-.bitv-sub-note { margin: .75rem 0 0 !important; }
-.bitv-import { display: flex; flex-direction: column; gap: 1rem; max-width: 52rem; }
+.bitv-sub-note { margin: 7.5px 0 0 !important; }
+.bitv-import { display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
 .bitv-import .checkbox { margin: 0; }
-.bitv-import-row { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; }
+.bitv-import-row { display: flex; align-items: center; gap: 7.5px 10px; flex-wrap: wrap; }
 .bitv-import-row .help-block { margin: 0; }
-.bitv-import-row input[type="file"] { flex: 1 1 24rem; max-width: 36rem; height: auto; padding: .6rem 1rem; }
-.bitv-import-confirm input[type="text"] { flex: 0 1 24rem; max-width: 24rem; }
+.bitv-import-row input[type="file"] { flex: 1 1 240px; max-width: 360px; height: auto; padding: 6px 10px; }
+.bitv-import-confirm input[type="text"] { flex: 0 1 240px; max-width: 240px; }
 
 .bitv-save-row { text-align: right; }
 /* Dashboard-Karten: mehr Luft zwischen den Zeilen */
-.bitv-cards:not(.bitv-cards-small) { gap: 1.5rem; margin-bottom: 1.75rem; }
-.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body { padding: 1.75rem 2rem; gap: .6rem; }
-.bitv-cards:not(.bitv-cards-small) .bitv-card h3 { margin-bottom: .9rem; }
-.bitv-card-ring .panel-body { gap: 2rem; }
-.bitv-card-ring p { margin: 0 0 .9rem; line-height: 1.6; }
-.bitv-card-ring form.bitv-link, .bitv-card-ring p.bitv-link { margin-top: 1.1rem; }
-.bitv-cards:not(.bitv-cards-small) .bitv-big { margin: 0 0 .4rem; }
-.bitv-cards:not(.bitv-cards-small) .bitv-card p { margin-bottom: .5rem; }
-.bitv-card .bitv-link { margin-top: 1.1rem; }
+.bitv-cards:not(.bitv-cards-small) { gap: 15px; margin-bottom: 17.5px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body { padding: 17.5px 20px; gap: 6px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card h3 { margin-bottom: 9px; }
+.bitv-card-ring .panel-body { gap: 20px; }
+.bitv-card-ring p { margin: 0 0 9px; line-height: 1.6; }
+.bitv-card-ring form.bitv-link, .bitv-card-ring p.bitv-link { margin-top: 11px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-big { margin: 0 0 4px; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card p { margin-bottom: 5px; }
+.bitv-card .bitv-link { margin-top: 11px; }
 /* Karten-Links unten */
-.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body > .bitv-link { margin-top: auto; padding-top: 1.1rem; }
+.bitv-cards:not(.bitv-cards-small) .bitv-card .panel-body > .bitv-link { margin-top: auto; padding-top: 11px; }
 .bitv-card-ring .panel-body > div { align-self: stretch; display: flex; flex-direction: column; }
-.bitv-card-ring .bitv-link:last-child { margin-top: auto; padding-top: 1.1rem; }
+.bitv-card-ring .bitv-link:last-child { margin-top: auto; padding-top: 11px; }
 /* Gefährliche Aktion abgesetzt */
-.bitv-danger-row { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid rgba(128, 128, 128, .3); }
+.bitv-danger-row { margin-top: 25px; padding-top: 12.5px; border-top: 1px solid rgba(128, 128, 128, .3); }
 /* Legende */
-.bitv-sm-legend { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; margin: 0 0 1rem; font-size: .9em; }
-.bitv-sm-legend i { margin-right: .3rem; }
+.bitv-sm-legend { display: flex; flex-wrap: wrap; gap: 4px 15px; margin: 0 0 10px; font-size: .9em; }
+.bitv-sm-legend i { margin-right: 3px; }
 
 /* Strukturverwaltung: Spalte „Barrierefreiheit“ in der Artikelliste */
 .rex-table-bitv { white-space: nowrap; }
@@ -459,26 +399,21 @@ h4.bitv-find-h { display: block; margin: 3.2rem 0 1.6rem; }
    Karten-Listen, Filter-Pillen, Kennzahlen als Abkürzungen. Hell und Dark-Modus über Tokens.
    ========================================================================== */
 .bitv-ui {
-    --u-card: #fff; --u-soft: #f3f6fa; --u-border: #d8dee6; --u-text: #1f2933; --u-muted: #566371;
-    --u-accent: #1f5fae; --u-on-accent: #fff; --u-error: #b3261e; --u-warn: #8a5a00; --u-info: #1565c0; --u-ok: #2e7d32; --u-new: #6a1b9a;
-    --u-focus: #1f5fae; --u-shadow: 0 1px 2px rgba(16, 24, 40, .06); --u-on-solid: #fff; --u-strip: #e3e8ee; --u-field: #fff; --u-accent-soft: #dbe8f8; --u-accent-soft-text: #174a8b;
+    --u-card: var(--rex-color-surface); --u-soft: color-mix(in srgb, var(--rex-color-surface-muted) 55%, var(--rex-color-surface)); --u-border: var(--rex-color-border); --u-text: var(--rex-color-text); --u-muted: var(--rex-color-text-muted);
+    --u-accent: var(--rex-color-link); --u-on-accent: var(--rex-color-surface); --u-error: var(--rex-color-danger-text); --u-warn: var(--rex-color-warning-text); --u-info: var(--rex-color-text-muted); --u-ok: var(--rex-color-success-text); --u-new: light-dark(#6a1b9a, #c79af0);
+    --u-focus: var(--rex-color-focus); --u-shadow: 0 1px 2px rgba(0, 0, 0, .08); --u-on-solid: var(--rex-color-surface); --u-strip: var(--rex-color-surface-muted); --u-field: var(--rex-color-control); --u-accent-soft: var(--rex-color-accent-subtle); --u-accent-soft-text: var(--rex-color-text);
     /* Schriftstufen (einheitlich für alle Seiten): Hilfetext 12.5, Beschriftung 13.5, Text 14, Titel 16, Überschrift 18, Kennzahl 28 */
     --u-fs-xs: 12.5px; --u-fs-sm: 13.5px; --u-fs-md: 14px; --u-fs-lg: 16px; --u-fs-xl: 18px; --u-fs-kpi: 28px;
     /* Rundungen: Chips/kleine Schalter 6, Felder und Knöpfe 8, Karten und Tabellen 10 */
     color: var(--u-text); font-size: var(--u-fs-md); line-height: 1.5;
 }
-body.rex-theme-dark .bitv-ui, .rex-theme-dark .bitv-ui {
-    --u-card: #232d38; --u-soft: #1b232c; --u-border: #36434f; --u-text: #e8edf2; --u-muted: #a6b2be;
-    --u-accent: #4c9aeb; --u-on-accent: #0f1720; --u-error: #e5534b; --u-warn: #d9a400; --u-info: #5aa7ee; --u-ok: #4caf7d; --u-new: #b983e8;
-    --u-focus: #7abaec; --u-shadow: none; --u-on-solid: #0f1720; --u-strip: #10151b; --u-field: #2b3744; --u-accent-soft: #24405e; --u-accent-soft-text: #cfe6ff;
-}
-.bitv-ui a:not(.btn) { color: var(--u-accent); }
+.bitv-ui a:not(.rex-button) { color: var(--u-accent); }
 .bitv-ui a:focus-visible, .bitv-ui summary:focus-visible, .bitv-ui button:focus-visible, .bitv-ui input:focus-visible, .bitv-ui select:focus-visible { outline: 2px solid var(--u-focus); outline-offset: 2px; }
 .bitv-ui .ui-fine { display: block; margin-top: 4px; color: var(--u-muted); font-size: var(--u-fs-xs); }
 
 /* Kopf: Erklärung und Hauptaktion */
 .bitv-ui .ui-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin: 0 0 24px; flex-wrap: wrap; }
-.bitv-ui .ui-lead { margin: 0; max-width: 62rem; flex: 1 1 28rem; font-size: var(--u-fs-lg); color: var(--u-text); }
+.bitv-ui .ui-lead { margin: 0; max-width: 620px; flex: 1 1 280px; font-size: var(--u-fs-lg); color: var(--u-text); }
 .bitv-ui .ui-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bitv-ui .ui-h { margin: 24px 0 12px; font-size: var(--u-fs-lg); font-weight: 600; }
 
@@ -493,7 +428,7 @@ body.rex-theme-dark .bitv-ui, .rex-theme-dark .bitv-ui {
 .bitv-ui .ui-pill--error:not(.is-active) .ui-pill-n { color: var(--u-error); opacity: 1; }
 .bitv-ui .ui-pill--warning:not(.is-active) .ui-pill-n { color: var(--u-warn); opacity: 1; }
 .bitv-ui .ui-pill--new:not(.is-active) .ui-pill-n { color: var(--u-new); opacity: 1; }
-.bitv-ui .ui-search { flex: 1 1 18rem; max-width: 34rem; margin: 0; }
+.bitv-ui .ui-search { flex: 1 1 180px; max-width: 340px; margin: 0; }
 .bitv-ui .ui-search input { width: 100%; min-height: 36px; padding: 4px 12px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-card); color: var(--u-text); }
 .bitv-ui .ui-sort { color: var(--u-muted); }
 .bitv-ui .ui-sort a { margin-left: 8px; color: var(--u-muted); }
@@ -506,7 +441,7 @@ body.rex-theme-dark .bitv-ui, .rex-theme-dark .bitv-ui {
 .bitv-ui .ui-card--error { --u-sev: var(--u-error); }
 .bitv-ui .ui-card--warning { --u-sev: var(--u-warn); }
 .bitv-ui .ui-card--info { --u-sev: var(--u-info); }
-.bitv-ui .ui-card > summary { display: grid; grid-template-columns: 1fr auto 1.25rem; gap: 12px; align-items: center; padding: 12px 16px; cursor: pointer; list-style: none; }
+.bitv-ui .ui-card > summary { display: grid; grid-template-columns: 1fr auto 12.5px; gap: 12px; align-items: center; padding: 12px 16px; cursor: pointer; list-style: none; }
 .bitv-ui .ui-card > summary::-webkit-details-marker { display: none; }
 .bitv-ui .ui-card > summary:hover { background: var(--u-soft); border-radius: 10px; }
 .bitv-ui .ui-card-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -515,7 +450,7 @@ body.rex-theme-dark .bitv-ui, .rex-theme-dark .bitv-ui {
 .bitv-ui .ui-card-text strong { color: var(--u-text); font-weight: 600; }
 .bitv-ui .ui-card-count { text-align: right; line-height: 1.35; white-space: nowrap; color: var(--u-muted); }
 .bitv-ui .ui-card-count strong { font-size: var(--u-fs-xl); color: var(--u-text); font-variant-numeric: tabular-nums; }
-.bitv-ui .ui-chev { width: .6rem; height: .6rem; border-right: 2px solid var(--u-muted); border-bottom: 2px solid var(--u-muted); transform: rotate(45deg); transition: transform .15s; justify-self: center; }
+.bitv-ui .ui-chev { width: 6px; height: 6px; border-right: 2px solid var(--u-muted); border-bottom: 2px solid var(--u-muted); transform: rotate(45deg); transition: transform .15s; justify-self: center; }
 .bitv-ui .ui-card[open] > summary .ui-chev { transform: rotate(-135deg); }
 .bitv-ui .ui-card-body { padding: 4px 16px 12px; border-top: 1px solid var(--u-border); }
 @media (prefers-reduced-motion: reduce) { .bitv-ui .ui-chev { transition: none; } }
@@ -526,9 +461,7 @@ body.rex-theme-dark .bitv-ui, .rex-theme-dark .bitv-ui {
 .bitv-ui .ui-chip--link:hover { border-color: var(--u-accent); color: var(--u-accent); }
 .bitv-ui .ui-chip--error { background: var(--u-error); border-color: var(--u-error); color: var(--u-on-solid); }
 .bitv-ui .ui-chip--warning { background: var(--u-warn); border-color: var(--u-warn); color: var(--u-on-solid); }
-body.rex-theme-dark .bitv-ui .ui-chip--warning { color: var(--u-on-solid); }
 .bitv-ui .ui-chip--info { background: var(--u-info); border-color: var(--u-info); color: var(--u-on-solid); }
-body.rex-theme-dark .bitv-ui .ui-chip--error, body.rex-theme-dark .bitv-ui .ui-chip--info { color: var(--u-on-solid); }
 .bitv-ui .ui-chip--new { background: transparent; border-color: var(--u-new); color: var(--u-new); }
 
 /* Fundstellen in der Karte */
@@ -540,11 +473,11 @@ body.rex-theme-dark .bitv-ui .ui-chip--error, body.rex-theme-dark .bitv-ui .ui-c
 .bitv-ui .ui-occ-msg { color: var(--u-text); }
 .bitv-ui .ui-sel { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; background: var(--u-soft); color: var(--u-muted); border: 0; padding: 1.4px 4px; border-radius: 4px; }
 .bitv-ui .ui-snip summary { cursor: pointer; color: var(--u-accent); font-size: var(--u-fs-xs); }
-.bitv-ui .ui-snip pre { margin: 4px 0 0; max-height: 12rem; overflow: auto; white-space: pre-wrap; word-break: break-all; background: var(--u-soft); color: var(--u-text); border: 1px solid var(--u-border); font-size: var(--u-fs-xs); }
+.bitv-ui .ui-snip pre { margin: 4px 0 0; max-height: 120px; overflow: auto; white-space: pre-wrap; word-break: break-all; background: var(--u-soft); color: var(--u-text); border: 1px solid var(--u-border); font-size: var(--u-fs-xs); }
 .bitv-ui .ui-also { margin: 4px 0 0; padding-left: 16px; columns: 2; font-size: var(--u-fs-xs); }
 .bitv-ui .ui-occ-actions { display: flex; flex-direction: column; gap: 4px; align-items: stretch; flex: none; }
-.bitv-ui .ui-occ-actions .btn { white-space: nowrap; }
-@media (max-width: 800px) { .bitv-ui .ui-occ > li { flex-direction: column; } .bitv-ui .ui-occ-actions { flex-direction: row; flex-wrap: wrap; } .bitv-ui .ui-card > summary { grid-template-columns: 1fr 1.25rem; } .bitv-ui .ui-card-count { grid-column: 1; text-align: left; } .bitv-ui .ui-also { columns: 1; } }
+.bitv-ui .ui-occ-actions .rex-button { white-space: nowrap; }
+@media (max-width: 800px) { .bitv-ui .ui-occ > li { flex-direction: column; } .bitv-ui .ui-occ-actions { flex-direction: row; flex-wrap: wrap; } .bitv-ui .ui-card > summary { grid-template-columns: 1fr 12.5px; } .bitv-ui .ui-card-count { grid-column: 1; text-align: left; } .bitv-ui .ui-also { columns: 1; } }
 
 /* Leerer Zustand */
 .bitv-ui .ui-empty { padding: 32px 24px; text-align: center; border: 1px dashed var(--u-border); border-radius: 10px; background: var(--u-card); }
@@ -552,17 +485,17 @@ body.rex-theme-dark .bitv-ui .ui-chip--error, body.rex-theme-dark .bitv-ui .ui-c
 
 /* To-do-Karten (Dashboard) */
 .bitv-ui .ui-todo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.bitv-ui .ui-todo-item { display: grid; grid-template-columns: 2.25rem 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--u-border); border-left: 3px solid var(--u-accent); border-radius: 8px; background: var(--u-card); box-shadow: var(--u-shadow); }
+.bitv-ui .ui-todo-item { display: grid; grid-template-columns: 22.5px 1fr auto; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--u-border); border-left: 3px solid var(--u-accent); border-radius: 8px; background: var(--u-card); box-shadow: var(--u-shadow); }
 .bitv-ui .ui-todo-item.is-done { border-left-color: var(--u-ok); }
-.bitv-ui .ui-todo-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--u-soft); border: 1px solid var(--u-border); font-size: var(--u-fs-lg); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.bitv-ui .ui-todo-mark { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 22.5px; height: 22.5px; border-radius: 50%; background: var(--u-soft); border: 1px solid var(--u-border); font-size: var(--u-fs-lg); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .bitv-ui .ui-todo-item.is-done .ui-todo-mark { background: var(--u-ok); border-color: var(--u-ok); color: var(--u-on-solid); }
 .bitv-ui .ui-todo-text { display: flex; flex-direction: column; min-width: 0; }
 .bitv-ui .ui-todo-text strong { font-size: var(--u-fs-lg); font-weight: 600; }
 .bitv-ui .ui-todo-text small { color: var(--u-muted); font-size: var(--u-fs-sm); }
-@media (max-width: 700px) { .bitv-ui .ui-todo-item { grid-template-columns: 2.25rem 1fr; } .bitv-ui .ui-todo-item .btn { grid-column: 2; justify-self: start; } }
+@media (max-width: 700px) { .bitv-ui .ui-todo-item { grid-template-columns: 22.5px 1fr; } .bitv-ui .ui-todo-item .rex-button { grid-column: 2; justify-self: start; } }
 
 /* Kennzahlen als Abkürzungen */
-.bitv-ui .ui-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 12px; }
+.bitv-ui .ui-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .bitv-ui .ui-kpi { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); box-shadow: var(--u-shadow); color: var(--u-text); text-decoration: none; }
 .bitv-ui .ui-kpi:hover { border-color: var(--u-accent); text-decoration: none; }
 .bitv-ui .ui-kpi-label { color: var(--u-muted); font-size: var(--u-fs-xs); font-weight: 600; letter-spacing: .02em; }
@@ -581,23 +514,22 @@ body.rex-theme-dark .bitv-ui .ui-chip--error, body.rex-theme-dark .bitv-ui .ui-c
 
 /* Zeilen (Stand je Prinzip) */
 .bitv-ui .ui-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.bitv-ui .ui-row { display: grid; grid-template-columns: minmax(12rem, 22rem) 1fr 4rem; gap: 16px; align-items: center; padding: 12px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); color: var(--u-text); text-decoration: none; }
+.bitv-ui .ui-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 40px; gap: 16px; align-items: center; padding: 12px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); color: var(--u-text); text-decoration: none; }
 .bitv-ui .ui-row:hover { border-color: var(--u-accent); text-decoration: none; }
 .bitv-ui .ui-row-name { display: flex; flex-direction: column; font-weight: 600; }
 .bitv-ui .ui-row-name small { color: var(--u-muted); font-weight: 400; font-size: var(--u-fs-xs); }
 .bitv-ui .ui-row-q { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .bitv-ui .ui-row-q.is-error { color: var(--u-error); }
 .bitv-ui .ui-row-q small { display: block; color: var(--u-muted); font-weight: 400; font-size: var(--u-fs-xs); }
-@media (max-width: 700px) { .bitv-ui .ui-row { grid-template-columns: 1fr 3rem; } .bitv-ui .ui-row .ui-bar { grid-column: 1 / -1; order: 3; } }
+@media (max-width: 700px) { .bitv-ui .ui-row { grid-template-columns: 1fr 30px; } .bitv-ui .ui-row .ui-bar { grid-column: 1 / -1; order: 3; } }
 
 .bitv-ui .ui-note-box { margin-top: 24px; padding: 12px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-soft); }
 .bitv-ui .ui-note-box .ui-h { margin-top: 0; }
 .bitv-ui .ui-note-box p { margin: 0 0 8px; }
 
 /* Kurzer Hinweis statt Fließtext, Statistik-Chips, einklappbare Erklärungen */
-.bitv-ui .ui-hint { margin: 0; flex: 1 1 20rem; font-size: var(--u-fs-lg); color: var(--u-text); align-self: center; }
+.bitv-ui .ui-hint { margin: 0; flex: 1 1 200px; font-size: var(--u-fs-lg); color: var(--u-text); align-self: center; }
 .bitv-ui .ui-chip--ok { background: var(--u-ok); border-color: var(--u-ok); color: var(--u-on-solid); }
-body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
 .bitv-ui .ui-stats .ui-chip { min-height: 28px; font-size: var(--u-fs-md); padding: 0 12px; }
 .bitv-ui .ui-help { margin: 0 0 12px; }
@@ -625,7 +557,7 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 30px; padding: 0 8px; border: 1px solid var(--u-border); border-radius: 6px; background: var(--u-card); color: var(--u-text); }
 .bitv-ui .ui-menu > summary::-webkit-details-marker { display: none; }
 .bitv-ui .ui-menu[open] > summary { border-color: var(--u-accent); }
-.bitv-ui .ui-menu-list { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); min-width: 17rem; padding: 4px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-card); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); display: flex; flex-direction: column; }
+.bitv-ui .ui-menu-list { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); min-width: 170px; padding: 4px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-card); box-shadow: 0 6px 20px rgba(0, 0, 0, .25); display: flex; flex-direction: column; }
 .bitv-ui .ui-menu-list a, .bitv-ui .ui-menu-list button { display: block; width: 100%; text-align: left; padding: 8px 8px; border: 0; border-radius: 6px; background: none; color: var(--u-text); text-decoration: none; cursor: pointer; font: inherit; }
 .bitv-ui .ui-menu-list a:hover, .bitv-ui .ui-menu-list button:hover { background: var(--u-soft); }
 .bitv-ui .ui-detail > td { background: var(--u-soft); padding: 12px 16px 12px 48px; }
@@ -650,7 +582,7 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-help { margin: 24px 0 0; padding: 12px 16px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-soft); }
 .bitv-ui .ui-help > summary { cursor: pointer; font-weight: 600; color: var(--u-text); }
 .bitv-ui .ui-help[open] > summary { margin-bottom: 8px; }
-.bitv-ui .ui-help dl { grid-template-columns: 9.5rem 1fr; gap: 8px 12px; }
+.bitv-ui .ui-help dl { grid-template-columns: 95px 1fr; gap: 8px 12px; }
 .bitv-ui .ui-help dl .ui-chip { background: var(--u-card); }
 .bitv-ui .ui-note-box .ui-help { border: 0; background: none; padding: 0; margin: 0 0 12px; }
 
@@ -664,10 +596,8 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-note-box .ui-help > summary { display: inline-block; padding: 4px 12px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-card); font-weight: 500; color: var(--u-accent); }
 .bitv-ui .ui-note-box .ui-help[open] > summary { margin-bottom: 8px; }
 .bitv-ui .ui-note-box form { margin-top: 4px; }
-.bitv-ui .ui-help dl { grid-template-columns: 11rem 1fr; }
+.bitv-ui .ui-help dl { grid-template-columns: 110px 1fr; }
 .bitv-ui .ui-help dl .ui-chip { background: var(--u-card); white-space: nowrap; }
-.bitv-ui .ui-help dl .ui-chip--ok { background: var(--u-ok); }
-.bitv-ui .ui-help dl .ui-chip--error { background: var(--u-error); }
 
 /* Aufgeklappte Fundstellen (Sitemap): je Fundstelle ein ruhiger Block mit Schweregrad-Linie, Knopf rechts im REDAXO-Stil */
 .bitv-ui .ui-detail > td { padding: 4px 12px 12px 32px; }
@@ -686,10 +616,10 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-fine-inline { color: var(--u-muted); font-size: var(--u-fs-xs); margin-right: 4px; }
 .bitv-ui .ui-actions { align-items: center; }
 .bitv-ui .ui-progress { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; }
-.bitv-ui .ui-progress .ui-bar { flex: 1 1 auto; max-width: 28rem; }
+.bitv-ui .ui-progress .ui-bar { flex: 1 1 auto; max-width: 280px; }
 .bitv-ui button.ui-pill { font: inherit; font-weight: 500; cursor: pointer; }
 .bitv-ui .ui-steps { display: flex; flex-direction: column; gap: 8px; }
-.bitv-ui .ui-step { --u-sev: var(--u-border); display: grid; grid-template-columns: 1.6rem 1fr 15rem; gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--u-border); border-left: 3px solid var(--u-sev); border-radius: 8px; background: var(--u-card); box-shadow: var(--u-shadow); }
+.bitv-ui .ui-step { --u-sev: var(--u-border); display: grid; grid-template-columns: 16px 1fr 150px; gap: 12px; align-items: start; padding: 12px 16px; border: 1px solid var(--u-border); border-left: 3px solid var(--u-sev); border-radius: 8px; background: var(--u-card); box-shadow: var(--u-shadow); }
 .bitv-ui .ui-step[hidden] { display: none; }
 .bitv-ui .ui-step[data-group="ok"] { --u-sev: var(--u-ok); }
 .bitv-ui .ui-step[data-group="mid"] { --u-sev: var(--u-warn); }
@@ -710,7 +640,7 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-step-rate { display: flex; flex-direction: column; gap: 4px; }
 .bitv-ui .ui-step-rate select { width: 100%; }
 .bitv-ui .ui-step-rate .ui-fine { margin: 0; }
-@media (max-width: 900px) { .bitv-ui .ui-step { grid-template-columns: 1.6rem 1fr; } .bitv-ui .ui-step-rate { grid-column: 2; } }
+@media (max-width: 900px) { .bitv-ui .ui-step { grid-template-columns: 16px 1fr; } .bitv-ui .ui-step-rate { grid-column: 2; } }
 
 
 /* Ruhigere Kennzahlen (ohne Kästchen) und Konformität als eine Zeile */
@@ -731,7 +661,7 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 @media (max-width: 800px) { .bitv-ui .ui-conf { grid-template-columns: 1fr; } .bitv-ui .ui-conf-foot form { margin-left: 0; } }
 
 /* Prüfen: Läufe als Karten */
-.bitv-ui .ui-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
+.bitv-ui .ui-runs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px; align-items: start; }
 .bitv-ui .ui-run { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); box-shadow: var(--u-shadow); }
 .bitv-ui .ui-run--wide { margin-bottom: 12px; }
 .bitv-ui .ui-run-head { display: flex; align-items: center; gap: 8px; }
@@ -740,7 +670,7 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-run-label { font-weight: 600; margin-bottom: 4px; display: block; }
 .bitv-ui .ui-facts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .bitv-ui .ui-facts li { display: flex; align-items: baseline; gap: 8px; }
-.bitv-ui .ui-facts li > span:first-child { flex: 0 0 9.5rem; color: var(--u-muted); white-space: nowrap; }
+.bitv-ui .ui-facts li > span:first-child { flex: 0 0 95px; color: var(--u-muted); white-space: nowrap; }
 .bitv-ui .ui-run-actions { display: flex; gap: 8px; margin: 0; flex-wrap: wrap; }
 .bitv-ui .ui-progress-box { display: flex; flex-direction: column; gap: 4px; }
 .bitv-ui .ui-run-status { margin: 0; color: var(--u-muted); }
@@ -749,17 +679,16 @@ body.rex-theme-dark .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
 .bitv-ui .ui-run .ui-help { margin: 0; }
 .bitv-ui .ui-checks { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bitv-ui .ui-checks li { display: flex; gap: 8px; align-items: flex-start; }
-.bitv-ui .ui-checks-mark { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: var(--u-fs-xs); background: var(--u-soft); border: 1px solid var(--u-border); }
+.bitv-ui .ui-checks-mark { flex: none; width: 14px; height: 14px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: var(--u-fs-xs); background: var(--u-soft); border: 1px solid var(--u-border); }
 .bitv-ui .ui-checks li.is-ok .ui-checks-mark { background: var(--u-ok); border-color: var(--u-ok); color: var(--u-on-solid); }
 .bitv-ui .ui-checks li.is-bad .ui-checks-mark { background: var(--u-warn); border-color: var(--u-warn); color: var(--u-on-solid); }
-body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme-dark .bitv-ui .ui-checks li.is-bad .ui-checks-mark { color: var(--u-on-solid); }
 .bitv-ui .ui-checks small { display: block; color: var(--u-muted); font-size: var(--u-fs-xs); }
 .bitv-ui .ui-toprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 8px; padding: 8px 12px; border: 1px solid var(--u-border); border-radius: 8px; background: var(--u-card); }
 .bitv-ui .ui-toprow-n { margin-left: auto; color: var(--u-muted); font-size: var(--u-fs-xs); }
 .bitv-ui .ui-rows + p { margin-top: 12px; }
 
 /* Tests: kompaktere Karten, Anleitung als eigene Zeile, Status-Symbol ohne Altlast der Tabelle */
-.bitv-ui .ui-step { grid-template-columns: 1.6rem 1fr 16.5rem; }
+.bitv-ui .ui-step { grid-template-columns: 16px 1fr 165px; }
 .bitv-ui .ui-step-status { width: auto; display: block; text-align: center; }
 .bitv-ui .ui-step-status .rex-icon { font-size: var(--u-fs-xl); line-height: 1.4; }
 .bitv-ui .ui-step-body { grid-column: 2 / -1; margin: 0; }
@@ -767,12 +696,12 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui .ui-step-toggle { align-self: flex-start; padding-left: 0; }
 .bitv-ui .ui-search input { font-weight: 400; }
 .bitv-ui .ui-search input::placeholder { font-weight: 400; color: var(--u-muted); opacity: 1; }
-@media (max-width: 900px) { .bitv-ui .ui-step { grid-template-columns: 1.6rem 1fr; } .bitv-ui .ui-step-body { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .bitv-ui .ui-step { grid-template-columns: 16px 1fr; } .bitv-ui .ui-step-body { grid-column: 1 / -1; } }
 
 /* Tests: Bewertungsspalte mit Mindestbreite, nichts bricht um */
-.bitv-ui .ui-step { grid-template-columns: 1.6rem minmax(0, 1fr) minmax(14rem, 16.5rem); }
-.bitv-ui .ui-step-rate { min-width: 14rem; }
-.bitv-ui .ui-step-rate select { min-width: 14rem; width: 100%; white-space: nowrap; text-overflow: ellipsis; }
+.bitv-ui .ui-step { grid-template-columns: 16px minmax(0, 1fr) minmax(140px, 165px); }
+.bitv-ui .ui-step-rate { min-width: 140px; }
+.bitv-ui .ui-step-rate select { min-width: 140px; width: 100%; white-space: nowrap; text-overflow: ellipsis; }
 .bitv-ui .ui-step-rate .ui-fine { white-space: nowrap; }
 
 /* Prüfbericht: Seitenleiste, Prüfliste, Druck */
@@ -780,14 +709,14 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui.ui-side .ui-h { margin: 0 0 8px; font-size: var(--u-fs-lg); }
 .bitv-ui.ui-side .ui-h:not(:first-child) { margin-top: 16px; }
 .bitv-ui .ui-side-actions { display: flex; flex-direction: column; gap: 8px; }
-.bitv-ui .ui-side-actions .btn, .bitv-ui .ui-side-actions form { width: 100%; margin: 0; }
-.bitv-ui .ui-side-actions .btn { text-align: left; }
+.bitv-ui .ui-side-actions .rex-button, .bitv-ui .ui-side-actions form { width: 100%; margin: 0; }
+.bitv-ui .ui-side-actions .rex-button { text-align: left; }
 .bitv-ui .ui-sec-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .bitv-ui .ui-sec-list label { font-weight: 400; margin: 0; cursor: pointer; }
 .bitv-ui .ui-plist[hidden], .bitv-ui .ui-table tr[hidden] { display: none; }
 .bitv-ui .ui-plist { margin-bottom: 24px; }
 .bitv-ui .ui-plist .ui-h { margin-top: 24px; }
-.bitv-ui .ui-plist-note { color: var(--u-muted); max-width: 28rem; }
+.bitv-ui .ui-plist-note { color: var(--u-muted); max-width: 280px; }
 @media print {
     .bitv-ui { --u-card: #fff; --u-soft: #f3f4f6; --u-border: #c9ced6; --u-text: #111; --u-muted: #444; --u-accent: #111; --u-shadow: none; color: #111; }
     .bitv-ui .ui-chip, .bitv-ui .ui-chip--ok, .bitv-ui .ui-chip--error, .bitv-ui .ui-chip--warning { color: #111; background: #fff; border: 1px solid #555; }
@@ -803,22 +732,22 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui .ui-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .bitv-ui .ui-fs { margin: 0 0 12px; padding: 16px 16px 16px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); }
 .bitv-ui .ui-fs-title { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--u-fs-lg); font-weight: 600; }
-.bitv-ui .ui-fs-n { display: inline-flex; align-items: center; justify-content: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--u-soft); border: 1px solid var(--u-border); font-size: var(--u-fs-xs); }
+.bitv-ui .ui-fs-n { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 50%; background: var(--u-soft); border: 1px solid var(--u-border); font-size: var(--u-fs-xs); }
 .bitv-ui .ui-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 12px; }
 .bitv-ui .ui-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .bitv-ui .ui-field--wide { grid-column: 1 / -1; }
 .bitv-ui .ui-field label { margin: 0; font-weight: 600; font-size: var(--u-fs-sm); }
-.bitv-ui .ui-field .form-control { width: 100%; }
+.bitv-ui .ui-field .rex-input { width: 100%; }
 .bitv-ui .ui-field-help { margin: 0; color: var(--u-muted); font-size: var(--u-fs-xs); }
 .bitv-ui .ui-check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .bitv-ui .ui-savebar { margin: 12px 0 48px; position: sticky; bottom: 14px; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 12px 12px; border: 1px solid var(--u-border); border-radius: 10px; background: var(--u-card); box-shadow: 0 -4px 14px rgba(0, 0, 0, .18); }
 .bitv-ui .ui-preview { position: sticky; top: 14px; }
 .bitv-ui .ui-preview .ui-h { margin-top: 0; }
-.bitv-ui .ui-preview .bitv-decl-preview { max-height: calc(100vh - 6rem); overflow: auto; }
+.bitv-ui .ui-preview .bitv-decl-preview { max-height: calc(100vh - 60px); overflow: auto; }
 @media (max-width: 1100px) { .bitv-ui .ui-split { grid-template-columns: 1fr; } .bitv-ui .ui-preview { position: static; } .bitv-ui .ui-fields { grid-template-columns: 1fr; } }
 
 .bitv-ui .ui-savebar .bitv-autohint { margin-right: auto; }
-.bitv-ui .ui-savebar .btn + .btn { margin-left: 4px; }
+.bitv-ui .ui-savebar .rex-button + .rex-button { margin-left: 4px; }
 
 /* Medien */
 .bitv-ui .ui-media td { vertical-align: top; }
@@ -827,12 +756,12 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui .ui-media .bitv-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .bitv-ui .ui-media .bitv-media-name { min-width: 0; overflow-wrap: anywhere; }
 .bitv-ui .ui-media .ui-media-issue { margin: 0 0 4px; }
-.bitv-ui .ui-media .ui-rate { min-width: 12rem; }
+.bitv-ui .ui-media .ui-rate { min-width: 120px; }
 .bitv-ui .ui-media .ui-note { margin-top: 4px; }
 .bitv-ui .ui-muted { color: var(--u-muted); }
 .bitv-ui .ui-pill-n--warn { color: var(--u-warn); }
 .bitv-ui .ui-media .bitv-usage { margin-top: 4px; font-size: var(--u-fs-xs); color: var(--u-muted); }
-.bitv-ui .ui-media td:last-child { min-width: 11rem; white-space: nowrap; }
+.bitv-ui .ui-media td:last-child { min-width: 110px; white-space: nowrap; }
 
 /* Einstellungen */
 .bitv-ui .ui-label { font-weight: 600; font-size: var(--u-fs-sm); }
@@ -840,7 +769,7 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui .ui-fs > p:last-child { margin-bottom: 0; }
 .bitv-ui .ui-fs .ui-callout { margin: 0 0 12px; }
 .bitv-ui .ui-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.bitv-ui .ui-inline .form-control { flex: 1 1 14rem; width: auto; max-width: 22rem; }
+.bitv-ui .ui-inline .rex-input { flex: 1 1 140px; width: auto; max-width: 220px; }
 .bitv-ui .ui-fs .ui-table-wrap { margin: 8px 0; }
 .bitv-ui .ui-fs pre { margin: 8px 0; }
 .bitv-ui form > fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -853,7 +782,7 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui details.ui-fs-d[open] > summary.ui-fs-title { margin-bottom: 12px; }
 .bitv-ui details.ui-fs-d { padding-top: 12px; padding-bottom: 12px; }
 .bitv-ui details.ui-fs-d:not([open]) { padding-bottom: 12px; }
-.bitv-ui .ui-field select.form-control { height: 38px; white-space: nowrap; text-overflow: ellipsis; }
+.bitv-ui .ui-field select.rex-input { height: 38px; white-space: nowrap; text-overflow: ellipsis; }
 .bitv-ui .ui-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .bitv-ui .ui-preview .ui-h { margin: 0 0 8px; font-size: var(--u-fs-sm); font-weight: 600; color: var(--u-muted); }
 .bitv-ui .ui-preview .bitv-decl-preview { max-width: none; border: 1px solid var(--u-border); box-shadow: var(--u-shadow); }
@@ -911,14 +840,14 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 /* Speichern: immer am Ende des Inhalts, eigener dunkler Streifen, Knöpfe rechts */
 .bitv-ui .ui-savebar { position: static; margin: 24px 0 0; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--u-strip); box-shadow: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .bitv-ui .ui-savebar .bitv-autohint { order: -1; margin-right: auto; font-size: var(--u-fs-sm); color: var(--u-muted); opacity: 1; }
-.bitv-ui .ui-savebar .btn + .btn { margin-left: 0; }
+.bitv-ui .ui-savebar .rex-button + .rex-button { margin-left: 0; }
 
 /* Einstellungen: Karten nebeneinander statt schmaler Spalte */
 .bitv-ui form > fieldset.ui-sets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .bitv-ui form > fieldset.ui-sets > .ui-fs { margin: 0; }
 .bitv-ui form > fieldset.ui-sets > .ui-savebar { grid-column: 1 / -1; }
-.bitv-ui select[multiple].form-control { background: var(--u-soft); color: var(--u-text); border: 1px solid var(--u-border); padding: 4px; }
-.bitv-ui select[multiple].form-control option { padding: 3px 8px; }
+.bitv-ui select[multiple].rex-input { background: var(--u-soft); color: var(--u-text); border: 1px solid var(--u-border); padding: 4px; }
+.bitv-ui select[multiple].rex-input option { padding: 3px 8px; }
 
 /* Erklärung: Formular breiter als die Vorschau, Erstellung dreispaltig */
 .bitv-ui .ui-split { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; }
@@ -946,18 +875,17 @@ body.rex-theme-dark .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body.rex-theme
 .bitv-ui .ui-fs > .ui-hint:last-child, .bitv-ui .ui-fs > p.ui-hint { margin-top: 12px; }
 
 /* Mehrfachauswahl: mehrere Zeilen sichtbar (die Einzelauswahl-Höhe gilt hier nicht) */
-.bitv-ui .ui-field select[multiple].form-control { height: 220px; min-height: 220px; white-space: normal; }
+.bitv-ui .ui-field select[multiple].rex-input { height: 220px; min-height: 220px; white-space: normal; }
 
 /* Kästchen in fester Größe (REDAXO macht sie im Dark-Modus größer): Text und Hilfetext richten sich danach aus */
 .bitv-ui .ui-check input[type="checkbox"], .bitv-ui .ui-check input[type="radio"] { width: 18px; height: 18px; margin: 1px 0 0; }
 .bitv-ui .ui-field > .ui-check + .ui-field-help { padding-left: 24px; margin-top: 4px; }
 
 /* ===== Review-Korrekturen: Kontrast, lesbare Zeilenlänge ===== */
-body.rex-theme-dark .bitv-ui { --u-border: #3a4653; --u-card: #212b36; }
 .bitv-ui .ui-pill-n, .bitv-ui .ui-pill--error:not(.is-active) .ui-pill-n, .bitv-ui .ui-pill--warning:not(.is-active) .ui-pill-n, .bitv-ui .ui-pill--new:not(.is-active) .ui-pill-n { color: var(--u-muted); opacity: 1; }
 .bitv-ui .ui-pill.is-active .ui-pill-n { color: inherit; }
 .bitv-ui .ui-field-help, .bitv-ui .ui-fine, .bitv-ui .ui-count { font-size: 13px; color: var(--u-muted); }
-.bitv-ui input::placeholder, .bitv-ui textarea::placeholder { color: #8b98a6; opacity: 1; }
+.bitv-ui input::placeholder, .bitv-ui textarea::placeholder { color: var(--u-muted); opacity: 1; }
 .bitv-ui .ui-fl-msg, .bitv-ui .ui-card-msg { max-width: 90ch; }
 
 /* Befundkarten: Meldung höchstens zwei Zeilen, Pille „Weitere“ in der Sitemap */
@@ -988,40 +916,32 @@ body.rex-theme-dark .bitv-ui { --u-border: #3a4653; --u-card: #212b36; }
 .bitv-ui .ui-bar-search { flex: 0 1 320px; min-width: 200px; margin: 0; }
 .bitv-ui .ui-bar-field { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; }
 .bitv-ui .ui-bar-field > span { font-size: var(--u-fs-sm); color: var(--u-muted); white-space: nowrap; }
-.bitv-ui .ui-listbar .form-control { height: 34px; min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: var(--u-field); color: var(--u-text); box-shadow: none; font-size: var(--u-fs-md); }
-body:not(.rex-theme-dark) .bitv-ui .ui-listbar .form-control { border-color: var(--u-border); }
-.bitv-ui .ui-listbar .form-control:focus { border-color: var(--u-accent); outline: 0; }
-.bitv-ui .ui-listbar select.form-control { min-width: 170px; }
-.bitv-ui .ui-listbar .btn { height: 34px; padding: 0 16px; line-height: 32px; }
+.bitv-ui .ui-listbar .rex-input { height: 34px; min-height: 34px; padding: 0 12px; border: 1px solid var(--rex-color-border-input); border-radius: 6px; background-color: var(--u-field); color: var(--u-text); box-shadow: none; font-size: var(--u-fs-md); }
+.bitv-ui .ui-listbar .rex-input:focus { border-color: var(--u-accent); outline: 0; }
+.bitv-ui .ui-listbar select.rex-input { min-width: 170px; }
+.bitv-ui .ui-listbar .rex-button { height: 34px; padding: 0 16px; line-height: 32px; }
 .bitv-ui .ui-bar-view { display: inline-flex; }
-.bitv-ui .ui-bar-view .btn + .btn { margin-left: -1px; }
-.bitv-ui .ui-bar-view .btn.active { background: var(--u-accent-soft); color: var(--u-accent-soft-text); border-color: transparent; }
+.bitv-ui .ui-bar-view .rex-button + .rex-button { margin-left: -1px; }
+.bitv-ui .ui-bar-view .rex-button[aria-current] { background: var(--u-accent-soft); color: var(--u-accent-soft-text); border-color: transparent; }
 .bitv-ui .ui-bar-check { margin: 0; }
 .bitv-ui .ui-bar-count { color: var(--u-text); white-space: nowrap; }
-.bitv-ui .ui-bar-meta { color: var(--u-muted); font-size: var(--u-fs-sm); white-space: nowrap; }
+.bitv-ui .ui-bar-meta { color: var(--u-muted); font-size: var(--u-fs-sm); }
 
 /* ===== Flächenschema: Bedienelemente durch Fläche, ein ruhiger Aktiv-Zustand, gedämpfte Statusfarben ===== */
 .bitv-ui .ui-pill { border-color: transparent; background: var(--u-field); font-size: var(--u-fs-sm); }
-body:not(.rex-theme-dark) .bitv-ui .ui-pill { border-color: var(--u-border); }
 .bitv-ui .ui-pill:hover { border-color: var(--u-accent); }
 .bitv-ui .ui-pill.is-active, .bitv-ui .ui-menu--pill > summary.is-active { background: var(--u-accent-soft); border-color: transparent; color: var(--u-accent-soft-text); }
-.bitv-ui .ui-chip--error { background: #fdecea; border-color: #f1b9b5; color: #8f1d17; }
-.bitv-ui .ui-chip--warning { background: #fff3d6; border-color: #ecd08a; color: #6b4a00; }
-.bitv-ui .ui-chip--ok { background: #e4f4ea; border-color: #a9d6bb; color: #1f5a37; }
-.bitv-ui .ui-chip--info { background: #e3eefb; border-color: #a9c6ea; color: #174a8b; }
-.bitv-ui .ui-chip--new { background: #eef0f3; border-color: #c5ccd6; color: #3a4553; }
-body.rex-theme-dark .bitv-ui .ui-chip--error { background: #3a2022; border-color: #5a2f31; color: #f2a3a0; }
-body.rex-theme-dark .bitv-ui .ui-chip--warning { background: #3a3020; border-color: #574a2c; color: #e8c27a; }
-body.rex-theme-dark .bitv-ui .ui-chip--ok { background: #1f3a2c; border-color: #2e5a43; color: #8fd1ae; }
-body.rex-theme-dark .bitv-ui .ui-chip--info { background: #20324a; border-color: #2f4d73; color: #9cc9f5; }
-body.rex-theme-dark .bitv-ui .ui-chip--new { background: #2b3744; border-color: #3a4653; color: #cfd8e1; }
+.bitv-ui .ui-chip--error { background: var(--rex-color-danger-subtle); border-color: var(--rex-color-danger-edge); color: var(--rex-color-danger-text); }
+.bitv-ui .ui-chip--warning { background: var(--rex-color-warning-subtle); border-color: var(--rex-color-warning-edge); color: var(--rex-color-warning-text); }
+.bitv-ui .ui-chip--ok { background: var(--rex-color-success-subtle); border-color: var(--rex-color-success-edge); color: var(--rex-color-success-text); }
+.bitv-ui .ui-chip--info, .bitv-ui .ui-chip--new { background: var(--rex-color-surface-muted); border-color: var(--rex-color-border-strong); color: var(--rex-color-text); }
 .bitv-ui .ui-table td { border-bottom-color: color-mix(in srgb, var(--u-border) 60%, transparent); }
 .bitv-ui .ui-table tbody tr:hover td { background: color-mix(in srgb, var(--u-field) 55%, transparent); }
 
 .bitv-ui .ui-bar-main { flex: 1 1 0; }
 .bitv-ui .ui-bar-end { flex: 0 0 auto; margin-left: auto; }
 .bitv-ui .ui-bar-search { flex: 0 1 280px; }
-.bitv-ui .ui-listbar select.form-control { min-width: 150px; }
+.bitv-ui .ui-listbar select.rex-input { min-width: 150px; }
 
 /* Rechter Teil der Leiste oben bündig mit der ersten Zeile */
 .bitv-ui .ui-listbar { align-items: flex-start; }
@@ -1032,9 +952,8 @@ body.rex-theme-dark .bitv-ui .ui-chip--new { background: #2b3744; border-color: 
 .bitv-ui .ui-media th:nth-child(3), .bitv-ui .ui-media td:nth-child(3) { width: 200px; }
 .bitv-ui .ui-media th:nth-child(4), .bitv-ui .ui-media td:nth-child(4) { width: 260px; }
 .bitv-ui .ui-media .bitv-usage, .bitv-ui .ui-media .bitv-usage summary { font-size: var(--u-fs-sm); color: var(--u-muted); white-space: nowrap; }
-.bitv-ui .ui-media td .form-control { display: block; width: 100%; height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: var(--u-field); color: var(--u-text); box-shadow: none; font-size: var(--u-fs-md); }
-body:not(.rex-theme-dark) .bitv-ui .ui-media td .form-control { border-color: var(--u-border); }
-.bitv-ui .ui-media td .form-control:focus { border-color: var(--u-accent); outline: 0; }
+.bitv-ui .ui-media td .rex-input { display: block; width: 100%; height: 34px; padding: 0 12px; border: 1px solid var(--rex-color-border-input); border-radius: 6px; background-color: var(--u-field); color: var(--u-text); box-shadow: none; font-size: var(--u-fs-md); }
+.bitv-ui .ui-media td .rex-input:focus { border-color: var(--u-accent); outline: 0; }
 .bitv-ui .ui-media td .ui-note { margin-top: 8px; }
 .bitv-ui .ui-media td .ui-rate { min-width: 0; }
 .bitv-ui .ui-media td .ui-check { min-height: 34px; align-items: center; }
@@ -1058,16 +977,11 @@ body:not(.rex-theme-dark) .bitv-ui .ui-media td .form-control { border-color: va
 .bitv-ui .ui-run--wide .ui-run-label { display: block; margin-bottom: 8px; }
 .bitv-ui .ui-run--wide .ui-run-actions { margin-top: 24px; }
 
-/* Einzelne Seiten prüfen: Seitenwähler (Linkmap-Widget) im Dark-Modus lesbar, nicht über die ganze Breite */
-.bitv-ui .ui-run--wide .rex-js-widget { max-width: 720px; }
-.bitv-ui .rex-js-widget select, .bitv-ui .rex-js-widget select.form-control { background: var(--u-field); color: var(--u-text); border: 1px solid var(--u-border); border-radius: 6px; padding: 4px; min-height: 160px; }
-.bitv-ui .rex-js-widget select option { background: var(--u-field); color: var(--u-text); padding: 4px 8px; border-radius: 4px; }
-.bitv-ui .rex-js-widget select option:checked { background: var(--u-accent-soft); color: var(--u-accent-soft-text); }
-.bitv-ui .rex-js-widget .input-group-btn .btn, .bitv-ui .rex-js-widget .btn-group-vertical .btn { background: var(--u-field); border-color: transparent; color: var(--u-text); }
+/* Einzelne Seiten prüfen: Seitenwähler nicht über die ganze Breite */
+.bitv-ui .ui-run--wide [data-rex-widget="articlelist"] { max-width: 720px; }
 .bitv-ui .ui-run--result { margin-top: 16px; }
 
 /* Mehrfachauswahl-Listen (Kategorien, Seitenwähler): Zeilen dunkel statt weiß, Auswahl ruhig blau */
-body.rex-theme-dark .bitv-ui select { color-scheme: dark; }
 .bitv-ui select[multiple], .bitv-ui select[size] { background-color: var(--u-field); color: var(--u-text); }
 .bitv-ui select[multiple] option, .bitv-ui select[size] option { background-color: var(--u-field); color: var(--u-text); padding: 4px 8px; }
 .bitv-ui select[multiple] option:checked, .bitv-ui select[size] option:checked { background: var(--u-accent-soft) linear-gradient(0deg, var(--u-accent-soft), var(--u-accent-soft)); color: var(--u-accent-soft-text); }
@@ -1098,15 +1012,7 @@ body.rex-theme-dark .bitv-ui select { color-scheme: dark; }
 .bitv-ui .ui-cols > form > .ui-fs:last-child { margin-bottom: 0; }
 @media (max-width: 1100px) { .bitv-ui .ui-cols { grid-template-columns: 1fr; } }
 
-/* Einzelne Seiten prüfen: Seitenwähler kompakt, Liste und Knöpfe in einer Zeile */
-.bitv-ui .ui-run--wide .input-group { display: flex; align-items: stretch; width: 100%; max-width: 640px; border: 0; }
-.bitv-ui .ui-run--wide .input-group > select { flex: 1 1 auto; width: auto; height: 180px; min-height: 180px; border-radius: 6px 0 0 6px; }
-.bitv-ui .ui-run--wide .input-group-addon { display: flex; gap: 8px; padding: 8px; border: 1px solid var(--u-border); border-left: 0; border-radius: 0 6px 6px 0; background: var(--u-card); }
-.bitv-ui .ui-run--wide .btn-group-vertical { display: flex; flex-direction: column; gap: 4px; }
-.bitv-ui .ui-run--wide .btn-popup { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: var(--u-field); color: var(--u-text); }
-.bitv-ui .ui-run--wide .btn-popup:hover { background: var(--u-accent-soft); color: var(--u-accent-soft-text); }
 .bitv-ui .ui-run--wide .ui-field-help { margin: 8px 0 0; max-width: 640px; }
-.bitv-ui .ui-run--wide .input-group-addon { flex: 0 0 auto; width: auto; white-space: normal; }
 
 /* Medien: Alt-Text direkt in der Liste bearbeiten */
 .bitv-ui .ui-media td .ui-alt { margin-top: 8px; }
@@ -1180,41 +1086,11 @@ body.rex-theme-dark .bitv-ui select { color-scheme: dark; }
 /* Dashboard: Link neben der Überschrift */
 .bitv-ui .ui-h-link { margin-left: 12px; font-size: var(--u-fs-md); font-weight: 400; }
 
-/* F6 Auto-Dunkel: REDAXO-Thema „automatisch“ bei dunklem System (body ohne rex-theme-dark/-light) – gleiche Regeln wie body.rex-theme-dark */
-@media (prefers-color-scheme: dark) {
-    body:not(.rex-theme-light) .bitv-addon { --bitv-blue: #7fb8ec; --bitv-link: #9ccbf3; }
-    body:not(.rex-theme-light) .bitv-chip-bad { color: #f08a86 !important; }
-    body:not(.rex-theme-light) .bitv-chip-warn { color: #e3bb4a !important; }
-    body:not(.rex-theme-light) .bitv-chip-ok { color: #6fcf9f !important; }
-    body:not(.rex-theme-light) .bitv-st-warn { color: #e3bb4a; }
-    body:not(.rex-theme-light) .bitv-st-ok { color: #6fcf9f; }
-    body:not(.rex-theme-light) .bitv-find-warn .bitv-find-badge { color: #e3bb4a; }
-    body:not(.rex-theme-light) .bitv-ui {
-        --u-card: #232d38; --u-soft: #1b232c; --u-border: #36434f; --u-text: #e8edf2; --u-muted: #a6b2be;
-        --u-accent: #4c9aeb; --u-on-accent: #0f1720; --u-error: #e5534b; --u-warn: #d9a400; --u-info: #5aa7ee; --u-ok: #4caf7d; --u-new: #b983e8;
-        --u-focus: #7abaec; --u-shadow: none; --u-on-solid: #0f1720; --u-strip: #10151b; --u-field: #2b3744; --u-accent-soft: #24405e; --u-accent-soft-text: #cfe6ff;
-    }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--warning { color: var(--u-on-solid); }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--error, body:not(.rex-theme-light) .bitv-ui .ui-chip--info { color: var(--u-on-solid); }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--ok { color: var(--u-on-solid); }
-    body:not(.rex-theme-light) .bitv-ui .ui-checks li.is-ok .ui-checks-mark, body:not(.rex-theme-light) .bitv-ui .ui-checks li.is-bad .ui-checks-mark { color: var(--u-on-solid); }
-    body:not(.rex-theme-light) .bitv-ui { --u-border: #3a4653; --u-card: #212b36; }
-    body:not(.rex-theme-light) .bitv-ui .ui-listbar .form-control { border-color: var(--u-border); }
-    body:not(.rex-theme-light) .bitv-ui .ui-pill { border-color: var(--u-border); }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--error { background: #3a2022; border-color: #5a2f31; color: #f2a3a0; }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--warning { background: #3a3020; border-color: #574a2c; color: #e8c27a; }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--ok { background: #1f3a2c; border-color: #2e5a43; color: #8fd1ae; }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--info { background: #20324a; border-color: #2f4d73; color: #9cc9f5; }
-    body:not(.rex-theme-light) .bitv-ui .ui-chip--new { background: #2b3744; border-color: #3a4653; color: #cfd8e1; }
-    body:not(.rex-theme-light) .bitv-ui .ui-media td .form-control { border-color: var(--u-border); }
-    body:not(.rex-theme-light) .bitv-ui select { color-scheme: dark; }
-}
-
 /* Sprachwähler (wie in der Struktur) linksbündig, nicht rechts am Rand */
 .bitv-ui .rex-nav-language { float: none; display: block; margin: 0 0 12px; text-align: left; }
 .bitv-ui .rex-nav-language .btn-toolbar { display: flex; justify-content: flex-start; margin: 0; float: none; }
 .bitv-ui .rex-nav-language .btn-group { float: none; margin: 0; }
-.bitv-ui .rex-nav-language .btn-group > .btn { float: none; }
+.bitv-ui .rex-nav-language .btn-group > .rex-button { float: none; }
 
 /* Mehrsprachigkeit: Sprach-Chip, Hinweis auf die geprüfte Sprache, Sprachleiste über der Seite */
 .bitv-ui .ui-chip--lang { background: var(--u-accent-soft); border-color: var(--u-accent-soft); color: var(--u-accent-soft-text); font-weight: 600; letter-spacing: .02em; }
@@ -1222,7 +1098,7 @@ body.rex-theme-dark .bitv-ui select { color-scheme: dark; }
 .bitv-ui .bitv-langnote span { color: var(--u-accent-soft-text); opacity: .92; }
 .bitv-ui .bitv-langnote a { color: inherit; text-decoration: underline; }
 .bitv-ui.bitv-langbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; } /* links der Hinweis „Geprüft wird: …“, rechts der Sprachwähler; der Inhalt darunter beginnt unter beiden */
-.bitv-ui.bitv-langbar .bitv-langnote { flex: 1 1 18rem; margin: 0; }
+.bitv-ui.bitv-langbar .bitv-langnote { flex: 1 1 180px; margin: 0; }
 .bitv-ui.bitv-langbar .rex-nav-language { margin-left: auto; }
 .bitv-ui.bitv-langbar .rex-nav-language { margin-bottom: 0; text-align: right; }
 .bitv-ui.bitv-langbar .rex-nav-language .btn-toolbar { justify-content: flex-end; }
@@ -1231,3 +1107,159 @@ body.rex-theme-dark .bitv-ui select { color-scheme: dark; }
 .bitv-ui .ui-row-name a:hover, .bitv-ui .ui-row-name a:focus-visible { text-decoration-color: currentColor; }
 .bitv-ui .ui-row-name a[aria-current] { color: var(--u-accent); }
 @media print { .bitv-ui.bitv-langbar { display: none; } }
+
+/* ===== REDAXO 6 ===== */
+.bitv-addon .rex-input { max-width: 100%; }
+.bitv-ui textarea.rex-input { height: auto; min-height: 60px; }
+.bitv-ui .rex-button i, .bitv-addon .rex-button i { margin-right: 6px; }
+.bitv-ui .rex-button i:only-child { margin-right: 0; }
+.bitv-ui .ui-run-actions .rex-button, .bitv-ui .ui-actions .rex-button, .bitv-ui .ui-savebar .rex-button { min-height: 34px; }
+.bitv-ui .sr-only, .bitv-addon .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.bitv-ui .rex-language { margin: 0; }
+.bitv-ui .rex-check { margin: 0 0 8px; }
+.bitv-ui .ui-danger-row, .bitv-ui .bitv-danger-row { flex-basis: 100%; }
+.bitv-ui form > fieldset.ui-sets > .bitv-danger-row { grid-column: 1 / -1; }
+/* Befundkarten aus der Genauen Prüfung und Ergebnisgruppen: Knöpfe aus den Klassen */
+.bitv-ui .ui-fl-btn .rex-button, .bitv-ui .ui-occ-actions .rex-button { justify-content: center; }
+/* Anzeige, solange eine Prüfung läuft */
+.bitv-loader { position: fixed; left: 50%; top: 40%; z-index: 2000; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 16px 24px; border: 1px solid var(--rex-color-border-strong); border-radius: var(--rex-radius); background: var(--rex-color-surface-raised); color: var(--rex-color-text); box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.bitv-loader[hidden] { display: none; }
+/* Einrückung im Seitenbaum und Balkenlänge ohne style-Attribut (Content-Security-Policy) */
+.bitv-ui .ui-sm-name[data-depth="1"] { padding-left: 20px; }
+.bitv-ui .ui-sm-name[data-depth="2"] { padding-left: 40px; }
+.bitv-ui .ui-sm-name[data-depth="3"] { padding-left: 60px; }
+.bitv-ui .ui-sm-name[data-depth="4"] { padding-left: 80px; }
+.bitv-ui .ui-sm-name[data-depth="5"] { padding-left: 100px; }
+.bitv-ui .ui-sm-name[data-depth="6"] { padding-left: 120px; }
+.bitv-ui .ui-sm-name[data-depth="7"] { padding-left: 140px; }
+.bitv-ui .ui-sm-name[data-depth="8"] { padding-left: 160px; }
+.bitv-ui .bitv-w0 { width: 0%; }
+.bitv-ui .bitv-w1 { width: 1%; }
+.bitv-ui .bitv-w2 { width: 2%; }
+.bitv-ui .bitv-w3 { width: 3%; }
+.bitv-ui .bitv-w4 { width: 4%; }
+.bitv-ui .bitv-w5 { width: 5%; }
+.bitv-ui .bitv-w6 { width: 6%; }
+.bitv-ui .bitv-w7 { width: 7%; }
+.bitv-ui .bitv-w8 { width: 8%; }
+.bitv-ui .bitv-w9 { width: 9%; }
+.bitv-ui .bitv-w10 { width: 10%; }
+.bitv-ui .bitv-w11 { width: 11%; }
+.bitv-ui .bitv-w12 { width: 12%; }
+.bitv-ui .bitv-w13 { width: 13%; }
+.bitv-ui .bitv-w14 { width: 14%; }
+.bitv-ui .bitv-w15 { width: 15%; }
+.bitv-ui .bitv-w16 { width: 16%; }
+.bitv-ui .bitv-w17 { width: 17%; }
+.bitv-ui .bitv-w18 { width: 18%; }
+.bitv-ui .bitv-w19 { width: 19%; }
+.bitv-ui .bitv-w20 { width: 20%; }
+.bitv-ui .bitv-w21 { width: 21%; }
+.bitv-ui .bitv-w22 { width: 22%; }
+.bitv-ui .bitv-w23 { width: 23%; }
+.bitv-ui .bitv-w24 { width: 24%; }
+.bitv-ui .bitv-w25 { width: 25%; }
+.bitv-ui .bitv-w26 { width: 26%; }
+.bitv-ui .bitv-w27 { width: 27%; }
+.bitv-ui .bitv-w28 { width: 28%; }
+.bitv-ui .bitv-w29 { width: 29%; }
+.bitv-ui .bitv-w30 { width: 30%; }
+.bitv-ui .bitv-w31 { width: 31%; }
+.bitv-ui .bitv-w32 { width: 32%; }
+.bitv-ui .bitv-w33 { width: 33%; }
+.bitv-ui .bitv-w34 { width: 34%; }
+.bitv-ui .bitv-w35 { width: 35%; }
+.bitv-ui .bitv-w36 { width: 36%; }
+.bitv-ui .bitv-w37 { width: 37%; }
+.bitv-ui .bitv-w38 { width: 38%; }
+.bitv-ui .bitv-w39 { width: 39%; }
+.bitv-ui .bitv-w40 { width: 40%; }
+.bitv-ui .bitv-w41 { width: 41%; }
+.bitv-ui .bitv-w42 { width: 42%; }
+.bitv-ui .bitv-w43 { width: 43%; }
+.bitv-ui .bitv-w44 { width: 44%; }
+.bitv-ui .bitv-w45 { width: 45%; }
+.bitv-ui .bitv-w46 { width: 46%; }
+.bitv-ui .bitv-w47 { width: 47%; }
+.bitv-ui .bitv-w48 { width: 48%; }
+.bitv-ui .bitv-w49 { width: 49%; }
+.bitv-ui .bitv-w50 { width: 50%; }
+.bitv-ui .bitv-w51 { width: 51%; }
+.bitv-ui .bitv-w52 { width: 52%; }
+.bitv-ui .bitv-w53 { width: 53%; }
+.bitv-ui .bitv-w54 { width: 54%; }
+.bitv-ui .bitv-w55 { width: 55%; }
+.bitv-ui .bitv-w56 { width: 56%; }
+.bitv-ui .bitv-w57 { width: 57%; }
+.bitv-ui .bitv-w58 { width: 58%; }
+.bitv-ui .bitv-w59 { width: 59%; }
+.bitv-ui .bitv-w60 { width: 60%; }
+.bitv-ui .bitv-w61 { width: 61%; }
+.bitv-ui .bitv-w62 { width: 62%; }
+.bitv-ui .bitv-w63 { width: 63%; }
+.bitv-ui .bitv-w64 { width: 64%; }
+.bitv-ui .bitv-w65 { width: 65%; }
+.bitv-ui .bitv-w66 { width: 66%; }
+.bitv-ui .bitv-w67 { width: 67%; }
+.bitv-ui .bitv-w68 { width: 68%; }
+.bitv-ui .bitv-w69 { width: 69%; }
+.bitv-ui .bitv-w70 { width: 70%; }
+.bitv-ui .bitv-w71 { width: 71%; }
+.bitv-ui .bitv-w72 { width: 72%; }
+.bitv-ui .bitv-w73 { width: 73%; }
+.bitv-ui .bitv-w74 { width: 74%; }
+.bitv-ui .bitv-w75 { width: 75%; }
+.bitv-ui .bitv-w76 { width: 76%; }
+.bitv-ui .bitv-w77 { width: 77%; }
+.bitv-ui .bitv-w78 { width: 78%; }
+.bitv-ui .bitv-w79 { width: 79%; }
+.bitv-ui .bitv-w80 { width: 80%; }
+.bitv-ui .bitv-w81 { width: 81%; }
+.bitv-ui .bitv-w82 { width: 82%; }
+.bitv-ui .bitv-w83 { width: 83%; }
+.bitv-ui .bitv-w84 { width: 84%; }
+.bitv-ui .bitv-w85 { width: 85%; }
+.bitv-ui .bitv-w86 { width: 86%; }
+.bitv-ui .bitv-w87 { width: 87%; }
+.bitv-ui .bitv-w88 { width: 88%; }
+.bitv-ui .bitv-w89 { width: 89%; }
+.bitv-ui .bitv-w90 { width: 90%; }
+.bitv-ui .bitv-w91 { width: 91%; }
+.bitv-ui .bitv-w92 { width: 92%; }
+.bitv-ui .bitv-w93 { width: 93%; }
+.bitv-ui .bitv-w94 { width: 94%; }
+.bitv-ui .bitv-w95 { width: 95%; }
+.bitv-ui .bitv-w96 { width: 96%; }
+.bitv-ui .bitv-w97 { width: 97%; }
+.bitv-ui .bitv-w98 { width: 98%; }
+.bitv-ui .bitv-w99 { width: 99%; }
+.bitv-ui .bitv-w100 { width: 100%; }
+/* Ergebnisgruppen aus den Befunden (Sitemap) */
+.bitv-groups .bitv-occ { width: 100%; border-collapse: collapse; }
+.bitv-groups .bitv-occ td { border-top: 1px solid var(--rex-color-border); }
+.bitv-bgroup > summary { flex-wrap: wrap; }
+.bitv-bgroup .bitv-group-title small { display: inline; margin-left: 6px; }
+.bitv-bgroup .bitv-occ { margin: 0; table-layout: fixed; width: 100%; }
+.bitv-bgroup .bitv-occ td { padding: 10px 16px; vertical-align: top; overflow-wrap: anywhere; }
+.bitv-bgroup .bitv-fix, .bitv-bgroup .bitv-bgroup-text { color: var(--u-muted); background: var(--u-soft); }
+.bitv-bgroup .bitv-fix strong { color: var(--u-text); }
+@media (max-width: 600px) { .bitv-bgroup .bitv-occ tr, .bitv-bgroup .bitv-occ td { display: block; width: 100%; } }
+
+/* Auswahllisten in Leisten und Tabelle: Platz für den Pfeil des Cores lassen */
+.bitv-ui .ui-listbar select.rex-input:not([multiple], [size]), .bitv-ui .ui-media td select.rex-input { padding-right: 34px; }
+.bitv-ui .ui-bar-meta { white-space: normal; }
+.bitv-ui .ui-conf-foot .rex-button { white-space: normal; height: auto; max-width: 100%; text-align: left; }
+.bitv-ui .ui-conf-foot form { max-width: 100%; }
+@media screen and (max-width: 700px) {
+    .bitv-ui .ui-bar-main, .bitv-ui .ui-bar-end { flex: 1 1 100%; flex-wrap: wrap; margin-left: 0; }
+    .bitv-ui .ui-listbar .rex-button { height: auto; min-height: 34px; white-space: normal; }
+    .bitv-report-paper { padding: 8px; overflow-x: auto; }
+}
+
+/* Ausdruck der BITV-Seiten: Kopf, Menü, Reiter und Fußzeile des Backends weglassen */
+@media print {
+    body:has(#rex-js-page-main > .bitv-addon) :is(.rex-skip-link, .rex-topbar, .rex-sidebar, .rex-sidebar-backdrop, .rex-footer),
+    #rex-js-page-main > .bitv-addon > .rex-pageheader, #rex-js-page-main:has(> .bitv-addon) > :not(.bitv-addon) { display: none !important; }
+    .bitv-report-paper { overflow: visible; }
+    body:has(#rex-js-page-main > .bitv-addon) :is(.rex-app, .rex-shell, .rex-main, .rex-main-inner) { display: block; margin: 0; padding: 0; min-height: 0; background: none; }
+}

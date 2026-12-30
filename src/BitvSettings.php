@@ -3,9 +3,9 @@
 /** Einstellungen des BITV-Tests (rex_config, Namespace „bitv_test“) mit Standardwerten. */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_clang;
-use rex_config;
+use Redaxo\Core\Config;
+use Redaxo\Core\Core;
+use Redaxo\Core\Language\Language;
 
 final class BitvSettings
 {
@@ -66,7 +66,8 @@ final class BitvSettings
         'cron_emails' => '',
         'cron_only_new' => 0,
         'cron_clangs' => '',
-        'cron_id' => 0,
+        'cron_active' => 0,
+        'cron_since' => 0,
         'events_purge_months' => 12,
         'events_purge_cron' => 0,
         'period_mail_weekly' => 0,
@@ -84,7 +85,7 @@ final class BitvSettings
     /** @return mixed */
     public static function get(string $key)
     {
-        return rex_config::get(self::NS, $key, self::DEFAULTS[$key] ?? null);
+        return Config::get(self::NS, $key, self::DEFAULTS[$key] ?? null);
     }
 
     /** Mehrfachauswahl (gespeichert als |a|b|) als Liste. @return list<string> */
@@ -99,7 +100,7 @@ final class BitvSettings
         if (is_array($value)) {
             $value = $value ? '|' . implode('|', $value) . '|' : '';
         }
-        rex_config::set(self::NS, $key, $value);
+        Config::set(self::NS, $key, $value);
         BitvService::flushCache(); // Profil und Stufen bestimmen, welche Schritte zählen
     }
 
@@ -109,7 +110,7 @@ final class BitvSettings
      */
     public static function currentClang(): int
     {
-        return rex::isFrontend() ? (int) rex_clang::getCurrentId() : BitvService::clang();
+        return Core::isFrontend() ? (int) Language::getCurrentId() : BitvService::clang();
     }
 
     /**
@@ -131,7 +132,7 @@ final class BitvSettings
     public static function getLang(string $key, ?int $clang = null, $default = '')
     {
         $c = $clang ?? self::currentClang();
-        return $c === BitvService::mainClang() ? self::get($key) : rex_config::get(self::NS, self::langKey($key, $c), $default);
+        return $c === BitvService::mainClang() ? self::get($key) : Config::get(self::NS, self::langKey($key, $c), $default);
     }
 
     /** Speichert einen sprachbezogenen Wert (Hauptsprache: der Schlüssel selbst). @param list<string>|string $value */
@@ -145,13 +146,13 @@ final class BitvSettings
         if (is_array($value)) {
             $value = $value ? '|' . implode('|', $value) . '|' : '';
         }
-        rex_config::set(self::NS, self::langKey($key, $c), $value);
+        Config::set(self::NS, self::langKey($key, $c), $value);
     }
 
     /** Sprachen, die Cronjob und Bericht prüfen (Einstellung cron_clangs; leer = alle vorhandenen Sprachen). @return list<int> */
     public static function cronClangs(): array
     {
-        $all = array_map('intval', rex_clang::getAllIds());
+        $all = array_map('intval', Language::getAllIds());
         $sel = array_values(array_intersect($all, array_map('intval', self::list('cron_clangs'))));
         return $sel ?: $all;
     }

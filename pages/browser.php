@@ -2,20 +2,25 @@
 
 /** BITV-Test: Genaue Prüfung (optional, mit Sa11y) – Ergebnisse einsammeln und alle Seiten im Browser prüfen. */
 
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Filesystem\Url;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvBrowser;
 use FriendsOfRedaxo\BitvTest\BitvScanner;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvSettings;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
-$canScan = rex::getUser()?->isAdmin() || rex::getUser()?->hasPerm('bitv_test[frontend]');
+$e = static fn (?string $s): string => escape((string) $s);
+$canScan = Core::getUser()?->admin || Core::getUser()?->hasPerm('bitv_test[frontend]');
 $enabled = (bool) BitvSettings::get('browser_collect');
 $clang = BitvService::clang();
 $langUrls = BitvScanner::collectUrls($clang);
 $sum = BitvBrowser::summary($clang);
 // Schonend für den Server: nur Seiten ohne frisches Browser-Ergebnis (24 Stunden), je Lauf höchstens 30, mit Pause zwischen den Seiten
-$fresh = array_column(rex_sql::factory()->getArray('SELECT DISTINCT url FROM ' . rex::getTable('bitv_test_browser') . " WHERE test = '_checked' AND checked_at > :since", ['since' => rex_sql::datetime(time() - 86400)]), 'url');
+$fresh = array_column(Sql::factory()->getArray('SELECT DISTINCT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . " WHERE test = '_checked' AND checked_at > :since", ['since' => Sql::datetime(time() - 86400)]), 'url');
 $all = array_values(array_diff(array_column($langUrls, 'url'), $fresh));
 $urls = array_slice($all, 0, 30);
 $serverRunning = BitvScanner::isRunning();
@@ -45,16 +50,16 @@ $missing = count(array_filter($reqs, static fn (array $r): bool => !$r[0] && $r[
         <li><span>Nächster Lauf</span><strong><?= count($urls) ?> Seiten</strong><?= count($all) > count($urls) ? ' <span class="ui-chip">' . (count($all) - count($urls)) . ' weitere offen</span>' : '' ?></li>
     </ul>
     <?php if (!$enabled): ?>
-        <p class="ui-callout">Das Einsammeln ist ausgeschaltet. Einschalten unter <a href="<?= $e(rex_url::backendPage('bitv_test/settings/browser')) ?>">Einstellungen → Genaue Prüfung</a>.</p>
+        <p class="ui-callout">Das Einsammeln ist ausgeschaltet. Einschalten unter <a href="<?= $e(Url::backendPage('bitv_test/settings/browser')) ?>">Einstellungen → Genaue Prüfung</a>.</p>
     <?php elseif ($canScan): ?>
         <div class="ui-run-actions">
-            <button type="button" class="btn btn-send" id="bitv-br-start" data-urls="<?= $e((string) json_encode($urls)) ?>"><i class="rex-icon fa-play"></i> <span id="bitv-br-label">Prüfung starten</span></button>
-            <a class="btn btn-default" id="bitv-br-result" href="<?= $e(BitvTools::url('bitv_test/website/sitemap')) ?>" hidden>Ergebnisse ansehen</a>
-            <button type="button" class="btn btn-default" id="bitv-br-stop" hidden>Abbrechen</button>
+            <button type="button" class="rex-button" data-variant="primary" id="bitv-br-start" data-urls="<?= $e((string) json_encode($urls)) ?>"><i class="rex-icon fa-solid fa-play"></i> <span id="bitv-br-label">Prüfung starten</span></button>
+            <a class="rex-button" id="bitv-br-result" href="<?= $e(BitvTools::url('bitv_test/website/sitemap')) ?>" hidden>Ergebnisse ansehen</a>
+            <button type="button" class="rex-button" id="bitv-br-stop" hidden>Abbrechen</button>
         </div>
         <div class="ui-progress-box" id="bitv-br-progress" hidden>
-            <span class="ui-bar"><span class="ui-bar-fill" id="bitv-br-bar" style="width:0"></span></span>
-            <p class="ui-run-status"><i class="rex-icon fa-spinner fa-spin" id="bitv-br-spin" aria-hidden="true"></i> <span id="bitv-br-out" aria-live="polite"></span></p>
+            <span class="ui-bar"><span class="ui-bar-fill bitv-w0" id="bitv-br-bar"></span></span>
+            <p class="ui-run-status"><i class="rex-icon fa-solid fa-spinner fa-spin" id="bitv-br-spin" aria-hidden="true"></i> <span id="bitv-br-out" aria-live="polite"></span></p>
         </div>
     <?php endif; ?>
     <details class="ui-help">
@@ -71,7 +76,7 @@ $missing = count(array_filter($reqs, static fn (array $r): bool => !$r[0] && $r[
     </details>
 </section>
 
-<script>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var start = document.getElementById('bitv-br-start'); if (!start) { return; }
     // Läuft die Schnellprüfung (in diesem Browser per Herzschlag, sonst nach Stand beim Laden der Seite: anderes Fenster, Cronjob), ist dieser Knopf gesperrt

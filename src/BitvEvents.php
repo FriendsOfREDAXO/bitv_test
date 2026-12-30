@@ -7,13 +7,17 @@
 namespace FriendsOfRedaxo\BitvTest;
 
 use DateTimeImmutable;
-use rex;
-use rex_config;
-use rex_sql;
-use rex_sql_column;
-use rex_sql_index;
-use rex_sql_table;
+use Redaxo\Core\Config;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Column;
+use Redaxo\Core\Database\Index;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Database\Table;
+use Redaxo\Core\Log\Logger;
 use Throwable;
+
+use function count;
 
 final class BitvEvents
 {
@@ -35,7 +39,7 @@ final class BitvEvents
             return self::$ready;
         }
         try {
-            $t = rex_sql_table::get(rex::getTable('bitv_test_events'));
+            $t = Table::get(Core::TABLE_PREFIX . 'bitv_test_events');
             if (!$t->exists()) {
                 self::createTable();
             }
@@ -43,7 +47,7 @@ final class BitvEvents
         } catch (Throwable) {
             // Gleichzeitiger Aufruf hat die Tabelle gerade angelegt („already exists“, „Duplicate column“): erneut prüfen, statt den Fehler für die ganze Anfrage zu merken
             try {
-                self::$ready = rex_sql_table::get(rex::getTable('bitv_test_events'))->exists();
+                self::$ready = Table::get(Core::TABLE_PREFIX . 'bitv_test_events')->exists();
             } catch (Throwable) {
                 self::$ready = false;
             }
@@ -53,20 +57,20 @@ final class BitvEvents
 
     public static function createTable(): void
     {
-        rex_sql_table::get(rex::getTable('bitv_test_events'))
-            ->ensureColumn(new rex_sql_column('id', 'int(11) unsigned', false, null, 'AUTO_INCREMENT'))
+        Table::get(Core::TABLE_PREFIX . 'bitv_test_events')
+            ->ensureColumn(new Column('id', 'int(11) unsigned', false, null, 'AUTO_INCREMENT'))
             ->setPrimaryKey('id')
-            ->ensureColumn(new rex_sql_column('occurred_at', 'datetime', false))
-            ->ensureColumn(new rex_sql_column('type', 'varchar(20)', false))
-            ->ensureColumn(new rex_sql_column('article_id', 'int(11) unsigned', true))
-            ->ensureColumn(new rex_sql_column('url', 'varchar(500)', true))
-            ->ensureColumn(new rex_sql_column('scan_id', 'int(11) unsigned', true))
-            ->ensureColumn(new rex_sql_column('user_login', 'varchar(255)', true))
-            ->ensureColumn(new rex_sql_column('data', 'text', true))
-            ->ensureColumn(new rex_sql_column('clang_id', 'int(11) unsigned', true)) // Sprache; NULL = Altbestand/alle
-            ->ensureIndex(new rex_sql_index('idx_when', ['occurred_at']))
-            ->ensureIndex(new rex_sql_index('idx_type', ['type']))
-            ->ensureIndex(new rex_sql_index('idx_article', ['article_id']))
+            ->ensureColumn(new Column('occurred_at', 'datetime', false))
+            ->ensureColumn(new Column('type', 'varchar(20)', false))
+            ->ensureColumn(new Column('article_id', 'int(11) unsigned', true))
+            ->ensureColumn(new Column('url', 'varchar(500)', true))
+            ->ensureColumn(new Column('scan_id', 'int(11) unsigned', true))
+            ->ensureColumn(new Column('user_login', 'varchar(255)', true))
+            ->ensureColumn(new Column('data', 'text', true))
+            ->ensureColumn(new Column('clang_id', 'int(11) unsigned', true)) // Sprache; NULL = Altbestand/alle
+            ->ensureIndex(new Index('idx_when', ['occurred_at']))
+            ->ensureIndex(new Index('idx_type', ['type']))
+            ->ensureIndex(new Index('idx_article', ['article_id']))
             ->ensure();
     }
 
@@ -83,16 +87,16 @@ final class BitvEvents
                 return;
             }
             if (null === $user) {
-                $u = rex::isBackend() ? rex::getUser() : null;
-                $user = $u ? (string) $u->getLogin() : null;
+                $u = Core::isBackend() ? Core::getUser() : null;
+                $user = $u ? (string) $u->login : null;
             }
             // Name und Sprache mitspeichern: bleiben auch nach dem Löschen des Artikels lesbar
-            if ($articleId && $articleId > 0 && !isset($data['article_name']) && class_exists('rex_article') && ($art = \rex_article::get($articleId))) {
-                $data['article_name'] = mb_substr((string) $art->getName(), 0, 200);
+            if ($articleId && $articleId > 0 && !isset($data['article_name']) && ($art = Article::get($articleId, $clang) ?? Article::get($articleId))) {
+                $data['article_name'] = mb_substr((string) $art->name, 0, 200);
             }
-            $ins = rex_sql::factory();
-            $ins->setTable(rex::getTable('bitv_test_events'));
-            $ins->setValue('occurred_at', null !== $ts ? date('Y-m-d H:i:s', $ts) : rex_sql::datetime());
+            $ins = Sql::factory();
+            $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_events');
+            $ins->setValue('occurred_at', null !== $ts ? date('Y-m-d H:i:s', $ts) : Sql::datetime());
             $ins->setValue('type', $type);
             $ins->setValue('article_id', $articleId && $articleId > 0 ? $articleId : null);
             $ins->setValue('url', null !== $url && '' !== $url ? mb_substr($url, 0, 500) : null);
@@ -104,7 +108,7 @@ final class BitvEvents
         } catch (Throwable $ex) {
             // Die Chronik darf Prüfungen und Speichern nie stören; der Fehler steht im REDAXO-System-Log
             try {
-                \rex_logger::logException($ex);
+                Logger::logException($ex);
             } catch (Throwable) {
             }
         }
@@ -121,18 +125,18 @@ final class BitvEvents
         $sameClang = '';
         $cp = ['i' => $scanId];
         if (BitvService::isMultilingual()) {
-            $row = rex_sql::factory()->getArray('SELECT clang_id FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $scanId])[0] ?? null;
+            $row = Sql::factory()->getArray('SELECT clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $scanId])[0] ?? null;
             $sameClang = ' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m))';
             $cp += ['c' => null !== ($row['clang_id'] ?? null) ? (int) $row['clang_id'] : BitvService::mainClang(), 'm' => BitvService::mainClang()];
         }
-        $prev = (int) (rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'done' AND trigger_by <> 'einzeln' AND id < :i" . $sameClang . ' ORDER BY id DESC LIMIT 1', $cp)[0]['id'] ?? 0);
+        $prev = (int) (Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'done' AND trigger_by <> 'einzeln' AND id < :i" . $sameClang . ' ORDER BY id DESC LIMIT 1', $cp)[0]['id'] ?? 0);
         if ($prev <= 0) {
             return null;
         }
         // Nur Seiten vergleichen, die in beiden Läufen geprüft wurden (Läufe mit „Seiten pro Lauf“ prüfen jedes Mal andere Seiten)
         $pagesOf = static function (int $id): array {
             $o = [];
-            foreach (rex_sql::factory()->getArray('SELECT DISTINCT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s', ['s' => $id]) as $r) {
+            foreach (Sql::factory()->getArray('SELECT DISTINCT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s', ['s' => $id]) as $r) {
                 $o[(string) $r['url']] = 1;
             }
             return $o;
@@ -143,7 +147,7 @@ final class BitvEvents
         }
         $keys = static function (int $id) use ($common): array {
             $o = [];
-            foreach (rex_sql::factory()->getArray('SELECT rule, url, selector FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s', ['s' => $id]) as $f) {
+            foreach (Sql::factory()->getArray('SELECT rule, url, selector FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s', ['s' => $id]) as $f) {
                 if ('' === (string) $f['url'] || isset($common[(string) $f['url']])) { // seitenübergreifende Befunde (ohne Adresse) zählen immer
                     $o[$f['rule'] . '|' . $f['url'] . '|' . $f['selector']] = 1;
                 }
@@ -169,7 +173,7 @@ final class BitvEvents
             return [];
         }
         [$where, $params] = self::where($f, $clang);
-        $rows = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_events') . ($where ? ' WHERE ' . $where : '') . ' ORDER BY occurred_at DESC, id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset), $params);
+        $rows = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ($where ? ' WHERE ' . $where : '') . ' ORDER BY occurred_at DESC, id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset), $params);
         foreach ($rows as &$r) {
             $r['data'] = '' !== (string) $r['data'] ? (json_decode((string) $r['data'], true) ?: []) : [];
         }
@@ -184,7 +188,7 @@ final class BitvEvents
             return 0;
         }
         [$where, $params] = self::where($f, $clang);
-        return (int) (rex_sql::factory()->getArray('SELECT COUNT(*) c FROM ' . rex::getTable('bitv_test_events') . ($where ? ' WHERE ' . $where : ''), $params)[0]['c'] ?? 0);
+        return (int) (Sql::factory()->getArray('SELECT COUNT(*) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ($where ? ' WHERE ' . $where : ''), $params)[0]['c'] ?? 0);
     }
 
     /**
@@ -224,7 +228,7 @@ final class BitvEvents
         if (!empty($f['q'])) {
             $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], (string) $f['q']) . '%';
             // auch nach dem Namen der Seite suchen (ältere Ereignisse speichern den Namen nicht in den Angaben)
-            $ids = array_map('intval', array_column(rex_sql::factory()->getArray('SELECT DISTINCT id FROM ' . rex::getTable('article') . ' WHERE name LIKE :n LIMIT 200', ['n' => $like]), 'id'));
+            $ids = array_map('intval', array_column(Sql::factory()->getArray('SELECT DISTINCT article_id FROM ' . Core::TABLE_PREFIX . 'article_translation WHERE name LIKE :n LIMIT 200', ['n' => $like]), 'article_id'));
             $w[] = '(url LIKE :q OR user_login LIKE :q OR data LIKE :q' . ($ids ? ' OR article_id IN (' . implode(',', $ids) . ')' : '') . ')';
             $p['q'] = $like;
         }
@@ -241,18 +245,18 @@ final class BitvEvents
         if (!self::ensure()) {
             return 0;
         }
-        // frisch aus der Datenbank (nicht aus dem Zwischenspeicher von rex_config): gleichzeitige Aufrufe tragen nichts doppelt nach
-        $flag = rex_sql::factory()->getArray('SELECT `value` FROM ' . rex::getTable('config') . " WHERE namespace = 'bitv_test' AND `key` = 'events_backfilled'");
+        // frisch aus der Datenbank (nicht aus dem Zwischenspeicher von Config): gleichzeitige Aufrufe tragen nichts doppelt nach
+        $flag = Sql::factory()->getArray('SELECT `value` FROM ' . Core::TABLE_PREFIX . 'config' . " WHERE namespace = 'bitv_test' AND `key` = 'events_backfilled'");
         if ([] !== $flag && json_decode((string) $flag[0]['value'], true)) {
             return 0;
         }
-        rex_config::set('bitv_test', 'events_backfilled', 1);
+        Config::set('bitv_test', 'events_backfilled', 1);
         $n = 0;
         // Schon vorhandene Ereignisse (nach dem Update entstanden, bevor nachgetragen wurde) nicht doppelt eintragen
-        $haveScans = array_column(rex_sql::factory()->getArray('SELECT DISTINCT scan_id FROM ' . rex::getTable('bitv_test_events') . ' WHERE scan_id IS NOT NULL'), 'scan_id', 'scan_id');
-        $firstRating = (string) (rex_sql::factory()->getArray('SELECT MIN(occurred_at) m FROM ' . rex::getTable('bitv_test_events') . " WHERE type = 'rating'")[0]['m'] ?? '');
+        $haveScans = array_column(Sql::factory()->getArray('SELECT DISTINCT scan_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ' WHERE scan_id IS NOT NULL'), 'scan_id', 'scan_id');
+        $firstRating = (string) (Sql::factory()->getArray('SELECT MIN(occurred_at) m FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . " WHERE type = 'rating'")[0]['m'] ?? '');
         $main = BitvService::mainClang();
-        $scans = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'done' ORDER BY id");
+        $scans = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'done' ORDER BY id");
         foreach ($scans as $s) {
             $sc = null !== ($s['clang_id'] ?? null) ? (int) $s['clang_id'] : $main; // Lauf ohne Sprache = Altbestand der Hauptsprache
             if (isset($haveScans[$s['id']])) {
@@ -260,8 +264,8 @@ final class BitvEvents
             }
             $ts = (int) strtotime((string) ($s['finished_at'] ?: $s['started_at']));
             if ('einzeln' === $s['trigger_by']) {
-                $url = (string) (rex_sql::factory()->getArray('SELECT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s LIMIT 1', ['s' => $s['id']])[0]['url'] ?? '');
-                $art = (int) (rex_sql::factory()->getArray('SELECT article_id FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s LIMIT 1', ['s' => $s['id']])[0]['article_id'] ?? 0);
+                $url = (string) (Sql::factory()->getArray('SELECT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s LIMIT 1', ['s' => $s['id']])[0]['url'] ?? '');
+                $art = (int) (Sql::factory()->getArray('SELECT article_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s LIMIT 1', ['s' => $s['id']])[0]['article_id'] ?? 0);
                 self::record('check', ['findings' => (int) $s['findings_total']], $art, $url, (int) $s['id'], null, $ts, $sc);
             } else {
                 $d = self::diffToPrevious((int) $s['id']);
@@ -270,14 +274,14 @@ final class BitvEvents
             ++$n;
         }
         $titles = [];
-        foreach (rex_sql::factory()->getArray('SELECT id, bitv_number, title FROM ' . rex::getTable('bitv_test_catalog')) as $c) {
+        foreach (Sql::factory()->getArray('SELECT id, bitv_number, title FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog') as $c) {
             $titles[(int) $c['id']] = [$c['bitv_number'], $c['title']];
         }
         $runClang = []; // Prüflauf => Sprache der Bewertung
-        foreach (rex_sql::factory()->getArray('SELECT id, clang_id FROM ' . rex::getTable('bitv_test_runs')) as $ru) {
+        foreach (Sql::factory()->getArray('SELECT id, clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_runs') as $ru) {
             $runClang[(int) $ru['id']] = null !== $ru['clang_id'] ? (int) $ru['clang_id'] : $main;
         }
-        foreach (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_history') . ' ORDER BY id') as $h) {
+        foreach (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_history' . ' ORDER BY id') as $h) {
             if ('' !== $firstRating && (string) $h['changed_at'] >= $firstRating) {
                 continue;
             }
@@ -334,7 +338,7 @@ final class BitvEvents
         // Stand je Woche: letzter Tagesstand der Woche; Wochen davor bleiben leer, Wochen ohne Eintrag übernehmen den Stand davor
         $quota = $errors = $warnings = array_fill(0, $weeks, null);
         $last = null;
-        $snap = rex_sql::factory()->getArray('SELECT taken_on, quota, errors, warnings FROM ' . rex::getTable('bitv_test_snapshots') . ($multi ? ' WHERE clang_id = :c' : '') . ' ORDER BY taken_on', $multi ? ['c' => $c] : []);
+        $snap = Sql::factory()->getArray('SELECT taken_on, quota, errors, warnings FROM ' . Core::TABLE_PREFIX . 'bitv_test_snapshots' . ($multi ? ' WHERE clang_id = :c' : '') . ' ORDER BY taken_on', $multi ? ['c' => $c] : []);
         $byWeek = [];
         foreach ($snap as $r) {
             $ts = (int) strtotime((string) $r['taken_on'] . ' 12:00:00');
@@ -362,7 +366,7 @@ final class BitvEvents
             if ($multi) {
                 $ev += ['c' => $c, 'm' => BitvService::mainClang()];
             }
-            foreach (rex_sql::factory()->getArray('SELECT type, occurred_at FROM ' . rex::getTable('bitv_test_events') . ' WHERE occurred_at >= :f' . ($multi ? ' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m))' : ''), $ev) as $e) {
+            foreach (Sql::factory()->getArray('SELECT type, occurred_at FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ' WHERE occurred_at >= :f' . ($multi ? ' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m))' : ''), $ev) as $e) {
                 $w = $idx((int) strtotime((string) $e['occurred_at']));
                 if (null !== $w && isset($activity[$e['type']])) {
                     ++$activity[$e['type']][$w];
@@ -378,7 +382,7 @@ final class BitvEvents
         if (!self::ensure()) {
             return 0;
         }
-        return (int) (rex_sql::factory()->getArray('SELECT COUNT(*) c FROM ' . rex::getTable('bitv_test_events') . ' WHERE occurred_at < :d', ['d' => self::cutoff($months)])[0]['c'] ?? 0);
+        return (int) (Sql::factory()->getArray('SELECT COUNT(*) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ' WHERE occurred_at < :d', ['d' => self::cutoff($months)])[0]['c'] ?? 0);
     }
 
     /** Löscht alle Ereignisse, die älter sind als die angegebene Zahl Monate. @return int Anzahl der gelöschten Einträge */
@@ -389,7 +393,7 @@ final class BitvEvents
         }
         $n = self::countOlderThan($months);
         if ($n > 0) {
-            rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_events') . ' WHERE occurred_at < :d', ['d' => self::cutoff($months)]);
+            Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . ' WHERE occurred_at < :d', ['d' => self::cutoff($months)]);
         }
         return $n;
     }

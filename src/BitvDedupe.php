@@ -10,7 +10,7 @@ namespace FriendsOfRedaxo\BitvTest;
 
 final class BitvDedupe
 {
-    /** Regel der Genauen Prüfung => gleichbedeutende Regeln der Schnellprüfung (lib/BitvRules.php). Nur Regeln, die wirklich dasselbe Problem melden. */
+    /** Regel der Genauen Prüfung => gleichbedeutende Regeln der Schnellprüfung (src/BitvRules.php). Nur Regeln, die wirklich dasselbe Problem melden. */
     private const SAME = [
         // axe-core
         'axe:image-alt' => ['img-alt-missing'],

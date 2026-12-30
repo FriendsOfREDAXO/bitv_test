@@ -1,0 +1,32 @@
+{
+    "name": "friendsofredaxo/bitv_test",
+    "description": "Barrierefreiheit nach BITV 2.0, WCAG und EN 301 549 prüfen, bewerten und dokumentieren",
+    "type": "redaxo-addon",
+    "version": "2.0.0-beta.1",
+    "license": "MIT",
+    "homepage": "https://github.com/FriendsOfREDAXO/bitv_test",
+    "authors": [
+        { "name": "Friends Of REDAXO", "homepage": "https://github.com/FriendsOfREDAXO" },
+        { "name": "Oliver Kreischer", "homepage": "https://github.com/olien" }
+    ],
+    "require": {
+        "php": "^8.5",
+        "ext-dom": "*",
+        "redaxo/core": "^6.0@dev",
+        "yakamara/yrewrite": "^3.0@dev"
+    },
+    "suggest": {
+        "yakamara/api": "REST-Endpunkte für externe Werkzeuge",
+        "yakamara/yform": "Detailseiten aus YForm-Tabellen in der Sitemap"
+    },
+    "autoload": {
+        "psr-4": {
+            "FriendsOfRedaxo\\BitvTest\\": "src/"
+        }
+    },
+    "extra": {
+        "redaxo": {
+            "addon-class": "FriendsOfRedaxo\\BitvTest\\BitvTestAddon"
+        }
+    }
+}

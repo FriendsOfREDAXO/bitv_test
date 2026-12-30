@@ -10,14 +10,25 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
-use rex;
-use rex_article;
-use rex_config;
-use rex_dir;
-use rex_path;
-use rex_sql;
-use rex_sql_table;
-use rex_yrewrite;
+use Redaxo\Core\Config;
+use Redaxo\Core\Content\Article;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Exception\RuntimeException;
+use Redaxo\Core\Filesystem\Dir;
+use Redaxo\Core\Filesystem\Path;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Log\Logger;
+use Throwable;
+use Yakamara\YRewrite\YRewrite;
+
+use function array_chunk;
+use function array_slice;
+use function count;
+use function dirname;
+use function in_array;
+use function is_array;
+use function strlen;
 
 final class BitvScanner
 {
@@ -47,25 +58,20 @@ final class BitvScanner
         if (in_array('html', $content, true)) {
             // Fehlerseiten (404) der Domains überspringen; nicht die Systemeinstellung des Cores, die auf die Startseite zeigen kann
             $notFound = [];
-            if (class_exists('rex_yrewrite')) {
-                // Die interne Domain „default“ zählt nicht, sobald es echte Domains gibt (ihre 404-Seite ist die Kern-Einstellung und zeigt im Standard auf die Startseite)
-                $domains = rex_yrewrite::getDomains();
-                $hasReal = [] !== array_filter(array_keys($domains), static fn ($n): bool => 'default' !== (string) $n);
-                $starts = [];
-                foreach ($domains as $name => $d) {
-                    $starts[] = (int) $d->getStartId();
-                    if ($hasReal && 'default' === (string) $name) {
-                        continue;
-                    }
-                    $notFound[] = (int) $d->getNotfoundId();
+            // Die interne Domain „default“ zählt nicht, sobald es echte Domains gibt (ihre 404-Seite ist die Kern-Einstellung und zeigt im Standard auf die Startseite)
+            $domains = YRewrite::getDomains();
+            $hasReal = [] !== array_filter(array_keys($domains), static fn ($n): bool => 'default' !== (string) $n);
+            $starts = [];
+            foreach ($domains as $name => $d) {
+                $starts[] = (int) $d->getStartId();
+                if ($hasReal && 'default' === (string) $name) {
+                    continue;
                 }
-                // Nie die Startseite einer Domain ausschließen
-                $notFound = array_values(array_diff($notFound, $starts));
+                $notFound[] = (int) $d->getNotfoundId();
             }
-            // Ohne YRewrite fehlen die Spalten yrewrite_url_type / yrewrite_index: dann ohne sie abfragen (sonst „Column not found“)
-            $artTable = rex_sql_table::get(rex::getTable('article'));
-            $yrCols = $artTable->hasColumn('yrewrite_url_type') && $artTable->hasColumn('yrewrite_index');
-            $rows = rex_sql::factory()->getArray('SELECT id, clang_id, path' . ($yrCols ? ', yrewrite_url_type, yrewrite_index' : ", '' AS yrewrite_url_type, 0 AS yrewrite_index") . ' FROM ' . rex::getTable('article') . (BitvSettings::get('scan_offline') ? '' : ' WHERE status = 1'));
+            // Nie die Startseite einer Domain ausschließen
+            $notFound = array_values(array_diff($notFound, $starts));
+            $rows = Sql::factory()->getArray('SELECT a.id, t.language_id AS clang_id, a.path, t.yrewrite_url_type, t.yrewrite_index FROM ' . Core::TABLE_PREFIX . 'article a JOIN ' . Core::TABLE_PREFIX . 'article_translation t ON t.article_id = a.id' . (BitvSettings::get('scan_offline') ? '' : ' WHERE t.status = 1'));
             foreach ($rows as $a) {
                 $id = (int) $a['id'];
                 if (null !== $clang && (int) $a['clang_id'] !== $clang) {
@@ -86,12 +92,14 @@ final class BitvScanner
                 $out[$url] = ['url' => $url, 'article_id' => $id, 'clang' => (int) $a['clang_id'], 'type' => 'html'];
             }
         }
+        // URL-AddOn (nur, wenn vorhanden und seine Tabelle da ist)
         if (in_array('yform', $content, true) && class_exists('Url\\Url')) {
             $main = BitvService::mainClang();
             try {
-                $yRows = rex_sql::factory()->getArray('SELECT url, clang_id FROM ' . rex::getTable('url_generator_url'));
-            } catch (\Throwable) {
-                $yRows = rex_sql::factory()->getArray('SELECT url FROM ' . rex::getTable('url_generator_url')); // ältere URL-AddOn-Version ohne Sprachspalte
+                $yRows = Sql::factory()->getArray('SELECT url, clang_id FROM ' . Core::TABLE_PREFIX . 'url_generator_url');
+            } catch (Throwable $e) {
+                Logger::logException($e);
+                $yRows = [];
             }
             foreach ($yRows as $r) {
                 $uc = (int) ($r['clang_id'] ?? 0);
@@ -150,7 +158,7 @@ final class BitvScanner
     /** Läuft gerade ein Prüflauf? Nur wenn seine Lauf-Datei in den letzten 2 Minuten weitergeschrieben wurde (hängengebliebene Läufe zählen nicht). */
     public static function isRunning(): bool
     {
-        foreach (rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'running'") as $r) {
+        foreach (Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'running'") as $r) {
             $f = self::runFile((int) $r['id']);
             if (is_file($f) && (int) filemtime($f) > time() - 120) {
                 return true;
@@ -161,7 +169,7 @@ final class BitvScanner
 
     private static function runFile(int $scanId): string
     {
-        return rex_path::addonData('bitv_test', 'run_' . $scanId . '.json');
+        return Path::addonData('bitv_test', 'run_' . $scanId . '.json');
     }
 
     /** Legt einen Lauf an (Seitenliste und Zwischenstand liegen in einer Datei, nicht in der Datenbank). @return int Scan-ID */
@@ -169,8 +177,8 @@ final class BitvScanner
     {
         $clang = self::normalizeClang($clang);
         // Gesamtläufe nie doppelt starten (Cronjob, Backend, API): Unter einer kurzen Sperre wird ein laufender Gesamtlauf weitergeführt statt ein zweiter angelegt
-        rex_dir::create(rex_path::addonData('bitv_test'));
-        $gate = @fopen(rex_path::addonData('bitv_test', 'begin.lock'), 'c');
+        Dir::create(Path::addonData('bitv_test'));
+        $gate = @fopen(Path::addonData('bitv_test', 'begin.lock'), 'c');
         if ($gate) {
             flock($gate, LOCK_EX);
         }
@@ -198,8 +206,8 @@ final class BitvScanner
         }
         $seen = [];
         // Rotation nur nach Läufen derselben Sprache (Läufe ohne Sprache = Altbestand der Hauptsprache)
-        foreach (rex_sql::factory()->getArray(
-            'SELECT p.url, MAX(p.checked_at) c FROM ' . rex::getTable('bitv_test_pages') . ' p JOIN ' . rex::getTable('bitv_test_scans') . ' s ON s.id = p.scan_id WHERE ' . self::scanLangSql('s', ':c', ':m') . ' GROUP BY p.url',
+        foreach (Sql::factory()->getArray(
+            'SELECT p.url, MAX(p.checked_at) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' p JOIN ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' s ON s.id = p.scan_id WHERE ' . self::scanLangSql('s', ':c', ':m') . ' GROUP BY p.url',
             ['c' => $clang, 'm' => BitvService::mainClang()],
         ) as $r) {
             $seen[(string) $r['url']] = (string) $r['c'];
@@ -223,7 +231,7 @@ final class BitvScanner
     /** Ungültige oder fehlende Sprache wird zur Hauptsprache. */
     private static function normalizeClang(?int $clang): int
     {
-        return null !== $clang && \rex_clang::exists($clang) ? $clang : BitvService::mainClang();
+        return null !== $clang && Language::exists($clang) ? $clang : BitvService::mainClang();
     }
 
     /** Sprache eines Laufs: aus der Lauf-Datei, sonst aus der Scan-Zeile (NULL = Hauptsprache). */
@@ -232,7 +240,7 @@ final class BitvScanner
         if (null !== $st && isset($st['clang'])) {
             return (int) $st['clang'];
         }
-        $row = rex_sql::factory()->getArray('SELECT clang_id FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :s', ['s' => $scanId])[0] ?? null;
+        $row = Sql::factory()->getArray('SELECT clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :s', ['s' => $scanId])[0] ?? null;
         return self::normalizeClang(null !== ($row['clang_id'] ?? null) ? (int) $row['clang_id'] : null);
     }
 
@@ -251,7 +259,7 @@ final class BitvScanner
         // (gerechnet ab der letzten Bewegung der Lauf-Datei, wie bei der Wiederaufnahme)
         $window = self::resumeWindow();
         $stale = [];
-        foreach (rex_sql::factory()->getArray('SELECT id, trigger_by, started_at FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'running'") as $r) {
+        foreach (Sql::factory()->getArray('SELECT id, trigger_by, started_at FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'running'") as $r) {
             $file = self::runFile((int) $r['id']);
             if ('cron' === $r['trigger_by']) {
                 $last = is_file($file) ? (int) filemtime($file) : (int) strtotime((string) $r['started_at']);
@@ -266,23 +274,26 @@ final class BitvScanner
             }
         }
         if ($stale) {
-            rex_sql::factory()->setQuery('UPDATE ' . rex::getTable('bitv_test_scans') . " SET status = 'failed', finished_at = :now WHERE id IN (" . implode(',', $stale) . ')', ['now' => rex_sql::datetime()]);
+            Sql::factory()->setQuery('UPDATE ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " SET status = 'failed', finished_at = :now WHERE id IN (" . implode(',', $stale) . ')', ['now' => Sql::datetime()]);
         }
         self::cleanupFiles();
         $all = self::collectUrls($clang);
         $found = count($all);
+        if (0 === $found && null === BitvTools::baseUrl()) {
+            throw new RuntimeException('Die Adresse der Website ist unbekannt. Bitte die Umgebungsvariable REX_BASE_URL setzen oder in YRewrite eine Domain anlegen.');
+        }
         $urls = self::pickBatch($all, max(1, (int) BitvSettings::get('max_urls')), $clang);
         $prev = (int) BitvService::lastScanId($clang);
-        $scan = rex_sql::factory();
-        $scan->setTable(rex::getTable('bitv_test_scans'));
+        $scan = Sql::factory();
+        $scan->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $scan->setValue('clang_id', $clang);
-        $scan->setValue('started_at', rex_sql::datetime());
+        $scan->setValue('started_at', Sql::datetime());
         $scan->setValue('status', 'running');
         $scan->setValue('trigger_by', $trigger);
         $scan->setValue('urls_total', $found); // alle prüfbaren Seiten; geprüft werden höchstens max_urls (steht in der Notiz und in urls_done)
         $scan->insert();
         $scanId = (int) $scan->getLastId();
-        rex_dir::create(dirname(self::runFile($scanId)));
+        Dir::create(dirname(self::runFile($scanId)));
         file_put_contents(self::runFile($scanId), json_encode(['urls' => $urls, 'i' => 0, 'total' => 0, 'new' => 0, 'pagesOk' => 0, 'evaluated' => [], 'stats' => [], 'titles' => [], 'prev' => $prev, 'found' => $found, 'blocked' => 0, 'clang' => $clang]));
         return $scanId;
     }
@@ -318,7 +329,7 @@ final class BitvScanner
     /** Ein Gesamtlauf, der gerade läuft (Lauf-Datei in den letzten 10 Minuten bewegt), sonst 0. */
     private static function activeRun(): int
     {
-        $rows = rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'running' AND trigger_by <> 'einzeln' ORDER BY id DESC LIMIT 5");
+        $rows = Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'running' AND trigger_by <> 'einzeln' ORDER BY id DESC LIMIT 5");
         foreach ($rows as $r) {
             $file = self::runFile((int) $r['id']);
             if (is_file($file) && filemtime($file) > time() - 600) {
@@ -345,7 +356,7 @@ final class BitvScanner
     /** Der offene Cronjob-Lauf, falls er noch Seiten übrig hat und innerhalb des Wiederaufnahme-Fensters liegt. */
     private static function resumableCronRun(int $clang): int
     {
-        $row = rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_scans') . " s WHERE status = 'running' AND trigger_by = 'cron' AND " . self::scanLangSql('s', ':c', ':m') . ' ORDER BY id DESC LIMIT 1', ['c' => $clang, 'm' => BitvService::mainClang()])[0] ?? null;
+        $row = Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " s WHERE status = 'running' AND trigger_by = 'cron' AND " . self::scanLangSql('s', ':c', ':m') . ' ORDER BY id DESC LIMIT 1', ['c' => $clang, 'm' => BitvService::mainClang()])[0] ?? null;
         if (!$row) {
             return 0;
         }
@@ -368,10 +379,10 @@ final class BitvScanner
         $prevFp = [];
         $prevPages = [];
         if ($st['prev']) {
-            foreach (rex_sql::factory()->getArray('SELECT DISTINCT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s', ['s' => $st['prev']]) as $r) {
+            foreach (Sql::factory()->getArray('SELECT DISTINCT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s', ['s' => $st['prev']]) as $r) {
                 $prevPages[(string) $r['url']] = true;
             }
-            foreach (rex_sql::factory()->getArray('SELECT DISTINCT fingerprint FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s', ['s' => $st['prev']]) as $r) {
+            foreach (Sql::factory()->getArray('SELECT DISTINCT fingerprint FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s', ['s' => $st['prev']]) as $r) {
                 $prevFp[$r['fingerprint']] = true;
             }
         }
@@ -436,7 +447,7 @@ final class BitvScanner
     /** Gehört der Lauf zu einer Sprache, auf die der angemeldete Benutzer Zugriff hat? (Lauf ohne Sprache = Hauptsprache) */
     public static function runAllowed(int $scanId): bool
     {
-        $c = rex_sql::factory()->getArray('SELECT clang_id FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $scanId])[0]['clang_id'] ?? null;
+        $c = Sql::factory()->getArray('SELECT clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $scanId])[0]['clang_id'] ?? null;
         return in_array(null === $c ? BitvService::mainClang() : (int) $c, BitvService::allowedClangs(), true);
     }
 
@@ -481,12 +492,12 @@ final class BitvScanner
     /** Löscht liegengebliebene Dateien im Datenordner: Sperren ohne Lauf-Datei (älter als ein Tag) und Lauf-Dateien beendeter Läufe. */
     private static function cleanupFiles(): void
     {
-        $dir = rex_path::addonData('bitv_test');
+        $dir = Path::addonData('bitv_test');
         if (!is_dir($dir)) {
             return;
         }
         $running = [];
-        foreach (rex_sql::factory()->getArray('SELECT id FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'running'") as $r) {
+        foreach (Sql::factory()->getArray('SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'running'") as $r) {
             $running[(int) $r['id']] = true;
         }
         foreach (glob($dir . 'run_*.json*') ?: [] as $f) {
@@ -517,8 +528,8 @@ final class BitvScanner
     private static function collapseRecurring(int $scanId, int $minPages): int
     {
         $removed = 0;
-        $t = rex::getTable('bitv_test_findings');
-        $groups = rex_sql::factory()->getArray(
+        $t = Core::TABLE_PREFIX . 'bitv_test_findings';
+        $groups = Sql::factory()->getArray(
             "SELECT rule, selector, MD5(COALESCE(snippet, '')) h, COUNT(DISTINCT url) n, MIN(id) keep_id FROM $t WHERE scan_id = :s AND selector IS NOT NULL AND selector <> '' AND url <> '' GROUP BY rule, selector, h HAVING n >= :m",
             ['s' => $scanId, 'm' => $minPages],
         );
@@ -526,13 +537,13 @@ final class BitvScanner
             $where = 'scan_id = :s AND rule = :r AND selector = :sel AND MD5(COALESCE(snippet, \'\')) = :h';
             $params = ['s' => $scanId, 'r' => $g['rule'], 'sel' => $g['selector'], 'h' => $g['h']];
             // Nichts löschen: die übrigen Befunde der Gruppe verweisen auf den aufgeführten (Listen und Bericht zeigen nur diesen, Seitenansichten zählen alle)
-            $mark = rex_sql::factory();
+            $mark = Sql::factory();
             $mark->setQuery("UPDATE $t SET recurring_of = :k WHERE $where AND id <> :k2", $params + ['k' => $g['keep_id'], 'k2' => $g['keep_id']]);
             $removed += $mark->getRows();
             // Kopf/Fuß/Navigation nur nennen, wenn der Selektor wirklich dort liegt (sonst steht fälschlich „Cookie-Banner“ bei Inhaltsfehlern)
             $inFrame = 1 === preg_match('#(^|[\s>+~])(header|footer|nav)\b|\[role=["\']?(banner|contentinfo|navigation)#i', (string) $g['selector']);
             $add = ' – wiederkehrend auf ' . (int) $g['n'] . ' Seiten' . ($inFrame ? ' (Kopf, Fuß oder Navigation)' : '') . ', in Listen und Bericht nur einmal aufgeführt.';
-            rex_sql::factory()->setQuery("UPDATE $t SET message = CONCAT(message, :add) WHERE $where", $params + ['add' => $add]);
+            Sql::factory()->setQuery("UPDATE $t SET message = CONCAT(message, :add) WHERE $where", $params + ['add' => $add]);
         }
         return $removed;
     }
@@ -548,27 +559,27 @@ final class BitvScanner
             return;
         }
         $main = BitvService::mainClang();
-        $st = rex::getTable('bitv_test_scans');
+        $st = Core::TABLE_PREFIX . 'bitv_test_scans';
         $langs = [];
-        foreach (rex_sql::factory()->getArray("SELECT DISTINCT COALESCE(clang_id, $main) c FROM $st") as $r) {
+        foreach (Sql::factory()->getArray("SELECT DISTINCT COALESCE(clang_id, $main) c FROM $st") as $r) {
             $langs[] = (int) $r['c'];
         }
         foreach ($langs as $c) {
             $lang = self::scanLangSql('s', ':c', ':m');
             $par = ['c' => $c, 'm' => $main];
-            $ids = array_column(rex_sql::factory()->getArray("SELECT id FROM $st s WHERE status = 'done' AND trigger_by <> 'einzeln' AND $lang ORDER BY id DESC LIMIT " . $keep, $par), 'id'); // nur abgeschlossene Läufe zählen: Abbrüche dürfen den letzten vollständigen Lauf nicht verdrängen
+            $ids = array_column(Sql::factory()->getArray("SELECT id FROM $st s WHERE status = 'done' AND trigger_by <> 'einzeln' AND $lang ORDER BY id DESC LIMIT " . $keep, $par), 'id'); // nur abgeschlossene Läufe zählen: Abbrüche dürfen den letzten vollständigen Lauf nicht verdrängen
             if (count($ids) < $keep) {
                 continue;
             }
             $limit = (int) min($ids);
             // Läufe, die noch laufen (z. B. ein wiederaufnehmbarer Cronjob-Lauf), bleiben samt Seiten und Befunden erhalten
-            $old = array_map('intval', array_column(rex_sql::factory()->getArray("SELECT id FROM $st s WHERE id < :l AND $lang AND status <> 'running'", $par + ['l' => $limit]), 'id'));
+            $old = array_map('intval', array_column(Sql::factory()->getArray("SELECT id FROM $st s WHERE id < :l AND $lang AND status <> 'running'", $par + ['l' => $limit]), 'id'));
             foreach (array_chunk($old, 500) as $chunk) {
                 $in = implode(',', $chunk);
                 foreach (['bitv_test_findings', 'bitv_test_pages'] as $t) {
-                    rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable($t) . ' WHERE scan_id IN (' . $in . ')');
+                    Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . $t . ' WHERE scan_id IN (' . $in . ')');
                 }
-                rex_sql::factory()->setQuery("DELETE FROM $st WHERE id IN ($in)");
+                Sql::factory()->setQuery("DELETE FROM $st WHERE id IN ($in)");
             }
         }
     }
@@ -587,18 +598,18 @@ final class BitvScanner
             $current[$u['url']] = true;
         }
         $have = [];
-        foreach (rex_sql::factory()->getArray('SELECT DISTINCT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s', ['s' => $scanId]) as $r) {
+        foreach (Sql::factory()->getArray('SELECT DISTINCT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s', ['s' => $scanId]) as $r) {
             $have[(string) $r['url']] = true;
         }
         if ($prev > 0) {
             $take = [];
-            foreach (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :p', ['p' => $prev]) as $r) {
+            foreach (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :p', ['p' => $prev]) as $r) {
                 $url = (string) $r['url'];
                 if (isset($have[$url]) || !isset($current[$url])) {
                     continue; // in diesem Lauf geprüft oder nicht mehr in der Seitenliste
                 }
-                $i = rex_sql::factory();
-                $i->setTable(rex::getTable('bitv_test_pages'));
+                $i = Sql::factory();
+                $i->setTable(Core::TABLE_PREFIX . 'bitv_test_pages');
                 $i->setValue('scan_id', $scanId);
                 foreach (['url', 'article_id', 'ok', 'errors', 'warnings', 'infos', 'checked_at', 'title', 'clang_id', 'evaluated'] as $col) {
                     $i->setValue($col, $r[$col] ?? null);
@@ -614,9 +625,9 @@ final class BitvScanner
                     $params['u' . $n] = $url;
                     $in[] = ':u' . $n;
                 }
-                foreach (rex_sql::factory()->getArray('SELECT url, article_id, rule, step_number, severity, selector, snippet, message, fingerprint FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :p AND url IN (' . implode(',', $in) . ')', $params) as $f) {
-                    $ins = rex_sql::factory();
-                    $ins->setTable(rex::getTable('bitv_test_findings'));
+                foreach (Sql::factory()->getArray('SELECT url, article_id, rule, step_number, severity, selector, snippet, message, fingerprint FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :p AND url IN (' . implode(',', $in) . ')', $params) as $f) {
+                    $ins = Sql::factory();
+                    $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_findings');
                     $ins->setValue('scan_id', $scanId);
                     $ins->setValue('clang_id', $clang);
                     foreach (['url', 'article_id', 'rule', 'step_number', 'severity', 'selector', 'snippet', 'fingerprint'] as $col) {
@@ -664,10 +675,10 @@ final class BitvScanner
         if ('done' === $status && $limited) {
             $covered = self::carryForward($scanId, (int) ($st['prev'] ?? 0), $clang);
         }
-        $pageTable = rex::getTable('bitv_test_pages');
+        $pageTable = Core::TABLE_PREFIX . 'bitv_test_pages';
         if ('failed' !== $status) {
             // doppelte Seitentitel über alle Seiten des Laufs (auch die übernommenen)
-            foreach (rex_sql::factory()->getArray("SELECT title, COUNT(*) n FROM $pageTable WHERE scan_id = :s AND ok = 1 AND title IS NOT NULL AND title <> '' GROUP BY title HAVING COUNT(*) > 1", ['s' => $scanId]) as $d) {
+            foreach (Sql::factory()->getArray("SELECT title, COUNT(*) n FROM $pageTable WHERE scan_id = :s AND ok = 1 AND title IS NOT NULL AND title <> '' GROUP BY title HAVING COUNT(*) > 1", ['s' => $scanId]) as $d) {
                 self::storeFinding($scanId, ['url' => '', 'article_id' => null, 'clang' => $clang], [
                     'rule' => 'title-duplicate', 'step' => '9.2.4.2', 'severity' => 'warning', 'selector' => 'head > title',
                     'snippet' => '<title>' . $d['title'] . '</title>', 'message' => 'Der Seitentitel „' . $d['title'] . '“ wird auf ' . $d['n'] . ' Seiten verwendet.',
@@ -681,24 +692,24 @@ final class BitvScanner
                 $note = trim($note . ' Wiederkehrende Befunde (Kopf, Fuß, Cookie-Banner) sind nur einmal aufgeführt (' . $removed . ' Doppelte zusammengefasst, die Seiten bleiben einsehbar).');
             }
         }
-        $ft = rex::getTable('bitv_test_findings');
-        $total = (int) (rex_sql::factory()->getArray("SELECT COUNT(*) c FROM $ft WHERE scan_id = :s AND recurring_of IS NULL", ['s' => $scanId])[0]['c'] ?? 0);
-        $st['new'] = (int) (rex_sql::factory()->getArray("SELECT COUNT(*) c FROM $ft WHERE scan_id = :s AND is_new = 1 AND recurring_of IS NULL", ['s' => $scanId])[0]['c'] ?? 0);
-        $pagesOkAll = (int) (rex_sql::factory()->getArray("SELECT COUNT(*) c FROM $pageTable WHERE scan_id = :s AND ok = 1", ['s' => $scanId])[0]['c'] ?? 0);
+        $ft = Core::TABLE_PREFIX . 'bitv_test_findings';
+        $total = (int) (Sql::factory()->getArray("SELECT COUNT(*) c FROM $ft WHERE scan_id = :s AND recurring_of IS NULL", ['s' => $scanId])[0]['c'] ?? 0);
+        $st['new'] = (int) (Sql::factory()->getArray("SELECT COUNT(*) c FROM $ft WHERE scan_id = :s AND is_new = 1 AND recurring_of IS NULL", ['s' => $scanId])[0]['c'] ?? 0);
+        $pagesOkAll = (int) (Sql::factory()->getArray("SELECT COUNT(*) c FROM $pageTable WHERE scan_id = :s AND ok = 1", ['s' => $scanId])[0]['c'] ?? 0);
         if ('done' === $status) {
             // Stand je Schritt aus allen Befunden des Laufs (auch den übernommenen)
             $stats = [];
-            foreach (rex_sql::factory()->getArray("SELECT step_number, severity, url FROM $ft WHERE scan_id = :s AND step_number IS NOT NULL AND step_number <> '' AND url <> '' AND severity <> 'info'", ['s' => $scanId]) as $f) {
+            foreach (Sql::factory()->getArray("SELECT step_number, severity, url FROM $ft WHERE scan_id = :s AND step_number IS NOT NULL AND step_number <> '' AND url <> '' AND severity <> 'info'", ['s' => $scanId]) as $f) {
                 $stats[$f['step_number']][$f['severity']][$f['url']] = true;
             }
-            foreach (rex_sql::factory()->getArray("SELECT title FROM $pageTable WHERE scan_id = :s AND ok = 1 AND title <> '' GROUP BY title HAVING COUNT(*) > 1", ['s' => $scanId]) as $d) {
+            foreach (Sql::factory()->getArray("SELECT title FROM $pageTable WHERE scan_id = :s AND ok = 1 AND title <> '' GROUP BY title HAVING COUNT(*) > 1", ['s' => $scanId]) as $d) {
                 $stats['9.2.4.2']['warning']['dup:' . $d['title']] = true;
             }
         }
-        $fin = rex_sql::factory();
-        $fin->setTable(rex::getTable('bitv_test_scans'));
+        $fin = Sql::factory();
+        $fin->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $fin->setWhere(['id' => $scanId]);
-        $fin->setValue('finished_at', rex_sql::datetime());
+        $fin->setValue('finished_at', Sql::datetime());
         $fin->setValue('status', $status);
         $fin->setValue('urls_done', $st['i']);
         $fin->setValue('findings_total', $total);
@@ -711,7 +722,7 @@ final class BitvScanner
         }
         if ('failed' !== $status) {
             $d = 'done' === $status ? BitvEvents::diffToPrevious($scanId) : null; // Teillauf: kein Vergleich
-            $trigger = (string) (rex_sql::factory()->getArray('SELECT trigger_by FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :s', ['s' => $scanId])[0]['trigger_by'] ?? '');
+            $trigger = (string) (Sql::factory()->getArray('SELECT trigger_by FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :s', ['s' => $scanId])[0]['trigger_by'] ?? '');
             BitvEvents::record('scan', ['trigger' => $trigger, 'urls' => (int) $st['i'], 'findings' => $total, 'new' => $d['new'] ?? null, 'fixed' => $d['fixed'] ?? null], null, null, $scanId);
         }
         self::prune();
@@ -744,14 +755,7 @@ final class BitvScanner
             return 'Bitte eine Adresse oder einen Pfad eingeben.';
         }
         $hosts = self::siteHosts();
-        $base = '';
-        if (class_exists('rex_yrewrite')) {
-            $default = rex_yrewrite::getDefaultDomain();
-            $base = $default ? rtrim($default->getUrl(), '/') : '';
-        }
-        if ('' === $base) {
-            $base = rtrim((string) rex::getServer(), '/');
-        }
+        $base = rtrim((string) BitvTools::baseUrl(), '/');
         $url = str_starts_with($input, '/') ? $base . $input : (preg_match('~^https?://~i', $input) ? $input : 'https://' . $input);
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         if (!BitvTools::urlSyntaxOk($url) || '' === $host || !isset($hosts[$host])) {
@@ -768,10 +772,10 @@ final class BitvScanner
                 break;
             }
         }
-        $scan = rex_sql::factory();
-        $scan->setTable(rex::getTable('bitv_test_scans'));
+        $scan = Sql::factory();
+        $scan->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $scan->setValue('clang_id', $clang);
-        $scan->setValue('started_at', rex_sql::datetime());
+        $scan->setValue('started_at', Sql::datetime());
         $scan->setValue('status', 'running');
         $scan->setValue('trigger_by', 'einzeln');
         $scan->setValue('urls_total', 1);
@@ -787,10 +791,10 @@ final class BitvScanner
             self::storeFinding($scanId, ['url' => $url, 'article_id' => $articleId, 'clang' => $clang], $f);
             ++$n;
         }
-        $fin = rex_sql::factory();
-        $fin->setTable(rex::getTable('bitv_test_scans'));
+        $fin = Sql::factory();
+        $fin->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $fin->setWhere(['id' => $scanId]);
-        $fin->setValue('finished_at', rex_sql::datetime());
+        $fin->setValue('finished_at', Sql::datetime());
         $fin->setValue('status', 'done');
         $fin->setValue('urls_done', 1);
         $fin->setValue('findings_total', $n);
@@ -820,10 +824,10 @@ final class BitvScanner
         $targets = [];
         $skipped = [];
         foreach ($articleIds as $id) {
-            $a = rex_article::get($id, $clang);
+            $a = Article::get($id, $clang);
             $url = $a && ($a->isOnline() || BitvSettings::get('scan_offline')) ? self::articleUrl($id, $clang) : '';
             if ('' === $url) {
-                $skipped[] = $a ? $a->getName() : '#' . $id;
+                $skipped[] = $a ? $a->name : '#' . $id;
                 continue;
             }
             $targets[] = ['url' => $url, 'article_id' => $id, 'clang' => $clang];
@@ -862,10 +866,10 @@ final class BitvScanner
     /** @param list<array{url:string,article_id:?int,clang:int}> $targets @param list<string> $skipped */
     private static function runTargets(array $targets, array $skipped, int $clang): int
     {
-        $scan = rex_sql::factory();
-        $scan->setTable(rex::getTable('bitv_test_scans'));
+        $scan = Sql::factory();
+        $scan->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $scan->setValue('clang_id', $clang);
-        $scan->setValue('started_at', rex_sql::datetime());
+        $scan->setValue('started_at', Sql::datetime());
         $scan->setValue('status', 'running');
         $scan->setValue('trigger_by', 'einzeln');
         $scan->setValue('urls_total', count($targets));
@@ -908,10 +912,10 @@ final class BitvScanner
                 break;
             }
         }
-        $fin = rex_sql::factory();
-        $fin->setTable(rex::getTable('bitv_test_scans'));
+        $fin = Sql::factory();
+        $fin->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $fin->setWhere(['id' => $scanId]);
-        $fin->setValue('finished_at', rex_sql::datetime());
+        $fin->setValue('finished_at', Sql::datetime());
         $fin->setValue('status', null === $blockedNote ? 'done' : 'failed');
         if (null !== $blockedNote) {
             $fin->setValue('note', $blockedNote);
@@ -940,8 +944,8 @@ final class BitvScanner
             return;
         }
         $res = self::scanUrl($found[0]);
-        rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND url = :u', ['s' => $last, 'u' => $url]);
-        rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s AND url = :u', ['s' => $last, 'u' => $url]);
+        Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND url = :u', ['s' => $last, 'u' => $url]);
+        Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s AND url = :u', ['s' => $last, 'u' => $url]);
         self::storePage($last, $found[0], $res['ok'], $res['findings'], (string) ($res['title'] ?? ''), $res['evaluated'] ?? []);
         foreach ($res['findings'] as $f) {
             $f['fingerprint'] = self::fingerprint((string) $url, (string) $f['rule'], $f['selector'] ?? null);
@@ -949,9 +953,9 @@ final class BitvScanner
             self::storeFinding($last, $found[0], $f);
         }
         // war der aufgeführte Befund einer Gruppe auf dieser Seite, wird jeder verwaiste Verweis wieder ein eigener Befund
-        rex_sql::factory()->setQuery('UPDATE ' . rex::getTable('bitv_test_findings') . ' f LEFT JOIN ' . rex::getTable('bitv_test_findings') . ' r ON r.id = f.recurring_of SET f.recurring_of = NULL WHERE f.scan_id = :s AND f.recurring_of IS NOT NULL AND r.id IS NULL', ['s' => $last]);
-        $n = (int) (rex_sql::factory()->getArray('SELECT COUNT(*) c FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND recurring_of IS NULL', ['s' => $last])[0]['c'] ?? 0);
-        rex_sql::factory()->setQuery('UPDATE ' . rex::getTable('bitv_test_scans') . ' SET findings_total = :n WHERE id = :s', ['n' => $n, 's' => $last]);
+        Sql::factory()->setQuery('UPDATE ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' f LEFT JOIN ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' r ON r.id = f.recurring_of SET f.recurring_of = NULL WHERE f.scan_id = :s AND f.recurring_of IS NOT NULL AND r.id IS NULL', ['s' => $last]);
+        $n = (int) (Sql::factory()->getArray('SELECT COUNT(*) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND recurring_of IS NULL', ['s' => $last])[0]['c'] ?? 0);
+        Sql::factory()->setQuery('UPDATE ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' SET findings_total = :n WHERE id = :s', ['n' => $n, 's' => $last]);
         $err = count(array_filter($res['findings'], static fn (array $f): bool => 'error' === $f['severity']));
         $warn = count(array_filter($res['findings'], static fn (array $f): bool => 'warning' === $f['severity']));
         BitvService::setRescan((int) $articleId, (int) $clang, $err, $warn);
@@ -965,8 +969,8 @@ final class BitvScanner
         foreach ($findings as $f) {
             ++$c[$f['severity']];
         }
-        $i = rex_sql::factory();
-        $i->setTable(rex::getTable('bitv_test_pages'));
+        $i = Sql::factory();
+        $i->setTable(Core::TABLE_PREFIX . 'bitv_test_pages');
         $i->setValue('scan_id', $scanId);
         $i->setValue('url', mb_substr((string) $u['url'], 0, 500));
         $i->setValue('article_id', $u['article_id'] ?? null);
@@ -974,7 +978,7 @@ final class BitvScanner
         $i->setValue('errors', $c['error']);
         $i->setValue('warnings', $c['warning']);
         $i->setValue('infos', $c['info']);
-        $i->setValue('checked_at', rex_sql::datetime());
+        $i->setValue('checked_at', Sql::datetime());
         $i->setValue('title', '' !== $title ? mb_substr($title, 0, 255) : null);
         $i->setValue('clang_id', (int) ($u['clang'] ?? BitvService::clang()));
         // Geprüfte Schritte je Seite: Nur eine abrufbare Seite hat etwas geprüft (NULL = unbekannt). So zählen Schritte nur, solange es eine Seite gibt, die sie auslöst.
@@ -984,8 +988,8 @@ final class BitvScanner
 
     private static function progress(int $scanId, int $done, int $total, int $new): void
     {
-        $u = rex_sql::factory();
-        $u->setTable(rex::getTable('bitv_test_scans'));
+        $u = Sql::factory();
+        $u->setTable(Core::TABLE_PREFIX . 'bitv_test_scans');
         $u->setWhere(['id' => $scanId]);
         $u->setValue('urls_done', $done);
         $u->setValue('findings_total', $total);
@@ -996,8 +1000,8 @@ final class BitvScanner
     /** @param array<string,mixed> $u @param array<string,mixed> $f */
     private static function storeFinding(int $scanId, array $u, array $f): void
     {
-        $i = rex_sql::factory();
-        $i->setTable(rex::getTable('bitv_test_findings'));
+        $i = Sql::factory();
+        $i->setTable(Core::TABLE_PREFIX . 'bitv_test_findings');
         $i->setValue('scan_id', $scanId);
         $i->setValue('url', mb_substr((string) $u['url'], 0, 500));
         $i->setValue('article_id', $u['article_id'] ?? null);
@@ -1057,7 +1061,7 @@ final class BitvScanner
     {
         $steps = [];
         $unknown = false;
-        foreach (rex_sql::factory()->getArray('SELECT evaluated FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s AND ok = 1 AND clang_id = :c', ['s' => $scanId, 'c' => $clang]) as $r) {
+        foreach (Sql::factory()->getArray('SELECT evaluated FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s AND ok = 1 AND clang_id = :c', ['s' => $scanId, 'c' => $clang]) as $r) {
             if (null === $r['evaluated']) {
                 $unknown = true;
                 continue;
@@ -1067,13 +1071,13 @@ final class BitvScanner
                 $steps[(string) $step] = true;
             }
         }
-        $legacy = json_decode((string) rex_config::get('bitv_test', 'scan_evaluated', '[]'), true);
+        $legacy = json_decode((string) Config::get('bitv_test', 'scan_evaluated', '[]'), true);
         if ($unknown) {
             foreach (is_array($legacy) ? $legacy : [] as $step) {
                 $steps[(string) $step] = true;
             }
-        } elseif (rex_config::has('bitv_test', 'scan_evaluated')) {
-            rex_config::remove('bitv_test', 'scan_evaluated');
+        } elseif (Config::has('bitv_test', 'scan_evaluated')) {
+            Config::remove('bitv_test', 'scan_evaluated');
         }
         return array_map('strval', array_keys($steps));
     }
@@ -1085,15 +1089,15 @@ final class BitvScanner
     private static function applyRatings(int $scanId, array $evaluated, array $stats, int $pages): void
     {
         $catalog = [];
-        foreach (rex_sql::factory()->getArray('SELECT id, bitv_number FROM ' . rex::getTable('bitv_test_catalog')) as $r) {
+        foreach (Sql::factory()->getArray('SELECT id, bitv_number FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog') as $r) {
             $catalog[$r['bitv_number']] = (int) $r['id'];
         }
         $runId = BitvService::runId(BitvService::clang()); // Lauf-Sprache (von finishRun gesetzt)
         // Eine automatische Bewertung wird zurückgenommen, wenn keine Seite den Schritt mehr prüft (zum Beispiel die einzige Seite mit Video wurde gelöscht).
         // Manuelle Bewertungen bleiben.
-        foreach (rex_sql::factory()->getArray('SELECT r.id, r.rating, r.catalog_id, c.bitv_number FROM ' . rex::getTable('bitv_test_results') . ' r JOIN ' . rex::getTable('bitv_test_catalog') . " c ON c.id = r.catalog_id WHERE r.test_id = :t AND r.source = 'auto'", ['t' => $runId]) as $r) {
+        foreach (Sql::factory()->getArray('SELECT r.id, r.rating, r.catalog_id, c.bitv_number FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' r JOIN ' . Core::TABLE_PREFIX . 'bitv_test_catalog' . " c ON c.id = r.catalog_id WHERE r.test_id = :t AND r.source = 'auto'", ['t' => $runId]) as $r) {
             if (!in_array((string) $r['bitv_number'], $evaluated, true)) {
-                rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_results') . ' WHERE id = :i', ['i' => (int) $r['id']]);
+                Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE id = :i', ['i' => (int) $r['id']]);
                 BitvService::logChange((int) $r['catalog_id'], (string) $r['rating'], '', 'auto', null);
             }
         }
@@ -1101,7 +1105,7 @@ final class BitvScanner
             if (!isset($catalog[$number], self::COVERAGE[$number])) {
                 continue;
             }
-            $existing = rex_sql::factory()->getArray('SELECT id, source, rating FROM ' . rex::getTable('bitv_test_results') . ' WHERE test_id = :t AND catalog_id = :c', ['t' => $runId, 'c' => $catalog[$number]])[0] ?? null;
+            $existing = Sql::factory()->getArray('SELECT id, source, rating FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE test_id = :t AND catalog_id = :c', ['t' => $runId, 'c' => $catalog[$number]])[0] ?? null;
             if ($existing && 'manual' === $existing['source']) {
                 continue; // manuelle Bewertung hat Vorrang
             }
@@ -1114,7 +1118,7 @@ final class BitvScanner
                     $rating = 'passed';
                 } else {
                     if ($existing && 'auto' === $existing['source']) {
-                        rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_results') . ' WHERE id = :i', ['i' => $existing['id']]);
+                        Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE id = :i', ['i' => $existing['id']]);
                         BitvService::logChange($catalog[$number], (string) $existing['rating'], '', 'auto', null);
                     }
                     continue;
@@ -1131,10 +1135,10 @@ final class BitvScanner
             $note = 'Automatisch geprüft am ' . date('d.m.Y H:i') . ': ' . ($err + $warn ? $err . ' Seiten mit Fehlern, ' . $warn . ' mit Hinweisen' : 'keine Befunde') . ' bei ' . $pages . ' Seiten.'
                 . ('partial' === self::COVERAGE[$number] ? ' Nur Teilaspekte prüfbar, bitte manuell ergänzen.' : '');
             if ($existing) {
-                rex_sql::factory()->setQuery('DELETE FROM ' . rex::getTable('bitv_test_results') . ' WHERE id = :i', ['i' => $existing['id']]);
+                Sql::factory()->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE id = :i', ['i' => $existing['id']]);
             }
-            $ins = rex_sql::factory();
-            $ins->setTable(rex::getTable('bitv_test_results'));
+            $ins = Sql::factory();
+            $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_results');
             $ins->setValue('test_id', $runId);
             $ins->setValue('catalog_id', $catalog[$number]);
             $ins->setValue('rating', $rating);
@@ -1142,7 +1146,7 @@ final class BitvScanner
             $ins->setValue('findings', '');
             $ins->setValue('notes', $note);
             $ins->setValue('source', 'auto');
-            $ins->setValue('review_date', rex_sql::datetime());
+            $ins->setValue('review_date', Sql::datetime());
             $ins->insert();
             if (!$existing || $existing['rating'] !== $rating) {
                 BitvService::logChange($catalog[$number], (string) ($existing['rating'] ?? ''), $rating, 'auto', null);
@@ -1152,42 +1156,34 @@ final class BitvScanner
 
     // ------------------------------------------------------------------ Helfer
 
-    /**
-     * Vollständige Adresse eines Artikels. Ohne YRewrite-Domain liefert YRewrite nur den Pfad („/pfad/“): dann wird die Server-Adresse
-     * der Website (rex::getServer()) vorangestellt, sonst wäre jede Seite „nicht abrufbar“.
-     */
+    /** Vollständige Adresse eines Artikels oder '' (siehe BitvTools::articleUrl). */
     private static function articleUrl(int $id, int $clang): string
     {
-        $url = class_exists('rex_yrewrite') ? (string) rex_yrewrite::getFullUrlByArticleId($id, $clang) : '';
-        if ('' === $url) {
-            return '';
-        }
-        if (!preg_match('~^https?://~i', $url)) {
-            $server = rtrim((string) rex::getServer(), '/');
-            return preg_match('~^https?://~i', $server) ? $server . '/' . ltrim($url, '/') : '';
-        }
-        return $url;
+        return (string) BitvTools::articleUrl($id, $clang);
     }
 
     /**
-     * Hosts der eigenen Website (YRewrite-Domains und Server der Installation), kleingeschrieben als Schlüssel.
-     * Ohne YRewrite nur der Server der Installation, nie der Host aus einer Eingabe.
+     * Basis-Adressen der eigenen Website: REX_BASE_URL und YRewrite-Domains; ohne Konfiguration nur im Dev-Modus die der Anfrage.
+     *
+     * @return list<string>
+     */
+    private static function siteUrls(): array
+    {
+        return BitvTools::siteUrls() ?: array_filter([(string) BitvTools::baseUrl()]);
+    }
+
+    /**
+     * Hosts der eigenen Website, kleingeschrieben als Schlüssel. Nie der Host aus einer Eingabe.
      *
      * @return array<string,true>
      */
     private static function siteHosts(): array
     {
         $hosts = [];
-        $server = strtolower((string) parse_url((string) rex::getServer(), PHP_URL_HOST));
-        if ('' !== $server) {
-            $hosts[$server] = true;
-        }
-        if (class_exists('rex_yrewrite')) {
-            foreach (rex_yrewrite::getDomains() as $d) {
-                $h = strtolower((string) parse_url($d->getUrl(), PHP_URL_HOST));
-                if ('' !== $h) {
-                    $hosts[$h] = true;
-                }
+        foreach (self::siteUrls() as $url) {
+            $h = strtolower((string) parse_url($url, PHP_URL_HOST));
+            if ('' !== $h && '.' !== $h) {
+                $hosts[$h] = true;
             }
         }
         return $hosts;
@@ -1206,13 +1202,7 @@ final class BitvScanner
     private static function allowedPorts(): array
     {
         $ports = [80, 443];
-        $urls = [(string) rex::getServer()];
-        if (class_exists('rex_yrewrite')) {
-            foreach (rex_yrewrite::getDomains() as $d) {
-                $urls[] = $d->getUrl();
-            }
-        }
-        foreach ($urls as $u) {
+        foreach (self::siteUrls() as $u) {
             if ($port = (int) parse_url($u, PHP_URL_PORT)) {
                 $ports[] = $port;
             }

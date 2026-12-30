@@ -2,27 +2,35 @@
 
 /** BITV-Test: Prüfbericht (Bildschirm, Druck/PDF, CSV-Export der Befunde, Versand per E-Mail). */
 
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Http\Response;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Translation\I18n;
+use Redaxo\Core\View\Message;
+use function Redaxo\Core\View\escape;
 use FriendsOfRedaxo\BitvTest\BitvReport;
 use FriendsOfRedaxo\BitvTest\BitvService;
 use FriendsOfRedaxo\BitvTest\BitvSettings;
 use FriendsOfRedaxo\BitvTest\BitvTools;
 
-$e = static fn (?string $s): string => rex_escape((string) $s);
+$e = static fn (?string $s): string => escape((string) $s);
 $clang = BitvService::clang();
 $multi = BitvService::isMultilingual();
 // Bericht aller Sprachen (nur bei Mehrsprachigkeit): je Sprache ein Abschnitt, nur Ansicht und Druck
-$allLangs = $multi && 1 === rex_get('bitv_all', 'int', 0);
+$allLangs = $multi && 1 === Request::get('bitv_all', 'int', 0);
 
 // CSV-Export der Befunde des letzten Laufs
-if ('csv' === rex_get('bitv_export', 'string', '')) {
+if ('csv' === Request::get('bitv_export', 'string', '')) {
     $scan = (int) BitvService::lastScanId($clang);
-    rex_response::cleanOutputBuffers();
+    Response::cleanOutputBuffers();
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="bitv-befunde-' . ($multi ? strtolower(BitvTools::langCode($clang)) . '-' : '') . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
     fwrite($out, "\xEF\xBB\xBF");
     fputcsv($out, ['Schweregrad', 'Regel', 'Prüfschritt', 'URL', 'Selektor', 'Befund', 'neu'], ';', '"', '');
-    foreach (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND recurring_of IS NULL ORDER BY severity, rule, url', ['s' => $scan]) as $f) {
+    foreach (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND recurring_of IS NULL ORDER BY severity, rule, url', ['s' => $scan]) as $f) {
         // CSV-Injection: Zellen, die mit = + - @ (oder Tab/CR) beginnen, werden in Excel zu Formeln – mit ' entschärfen
         fputcsv($out, array_map(static fn ($v) => is_string($v) && '' !== $v && str_contains("=+-@\t\r", $v[0]) ? "'" . $v : $v, [$f['severity'], $f['rule'], $f['step_number'], $f['url'], $f['selector'], $f['message'], $f['is_new'] ? 'ja' : '']), ';', '"', '');
     }
@@ -30,22 +38,22 @@ if ('csv' === rex_get('bitv_export', 'string', '')) {
     exit;
 }
 
-$csrf = rex_csrf_token::factory('bitv_test_report');
-$mailMode = rex_post('bitv_report', 'string', '');
-if ('POST' === rex_request::server('REQUEST_METHOD', 'string') && ('mail' === $mailMode || ($multi && 'mail_all' === $mailMode))) {
+$csrf = CsrfToken::factory('bitv_test_report');
+$mailMode = Request::post('bitv_report', 'string', '');
+if ('POST' === Request::server('REQUEST_METHOD', 'string') && ('mail' === $mailMode || ($multi && 'mail_all' === $mailMode))) {
     $emails = BitvSettings::emails();
     if (!$csrf->isValid()) {
-        echo rex_view::error(rex_i18n::msg('csrf_token_invalid'));
+        echo Message::error(I18n::msg('csrf_token_invalid'));
     } elseif (!$emails) {
-        echo rex_view::warning('Bitte zuerst in den Einstellungen eine E-Mail-Adresse eintragen.');
+        echo Message::warning('Bitte zuerst in den Einstellungen eine E-Mail-Adresse eintragen.');
     } else {
-        $chosen = array_values(array_intersect(array_keys(BitvReport::SECTIONS), array_map('strval', rex_post('sections', 'array', []))));
+        $chosen = array_values(array_intersect(array_keys(BitvReport::SECTIONS), array_map('strval', Request::post('sections', 'array', []))));
         $sent = 'mail_all' === $mailMode
             ? BitvReport::sendAllLanguages($emails, 'BITV-Test: Prüfbericht aller Sprachen ' . date('d.m.Y'), $chosen, BitvService::allowedClangs())
             : BitvReport::send($emails, 'BITV-Test: Prüfbericht ' . ($multi ? BitvTools::langName($clang) . ' ' : '') . date('d.m.Y'), $chosen, $clang);
         echo $sent
-            ? rex_view::success('Bericht gesendet an ' . $e(implode(', ', $emails)) . '.')
-            : rex_view::error('Der Versand ist fehlgeschlagen' . ('' !== BitvReport::$lastError ? ': ' . $e(BitvReport::$lastError) : ' (phpmailer prüfen).'));
+            ? Message::success('Bericht gesendet an ' . $e(implode(', ', $emails)) . '.')
+            : Message::error('Der Versand ist fehlgeschlagen' . ('' !== BitvReport::$lastError ? ': ' . $e(BitvReport::$lastError) : '. Bitte REX_MAILER_FROM (Absender) und MAILER_DSN (Versandweg) in der Konfiguration prüfen.'));
     }
 }
 ?>
@@ -69,26 +77,26 @@ if ('POST' === rex_request::server('REQUEST_METHOD', 'string') && ('mail' === $m
         </div>
         <div class="ui-bar-end">
             <?php if ($multi && !$allLangs): ?>
-                <a class="btn btn-default" href="<?= $e(BitvTools::here(['bitv_all' => 1])) ?>">Bericht aller Sprachen</a>
+                <a class="rex-button" href="<?= $e(BitvTools::here(['bitv_all' => 1])) ?>">Bericht aller Sprachen</a>
             <?php endif; ?>
             <?php if (!$allLangs): ?>
-            <a class="btn btn-default" href="<?= $e(BitvTools::here(['bitv_export' => 'csv'])) ?>"><i class="rex-icon fa-download"></i> Befunde als CSV<?= $multi ? ' (' . $e(BitvTools::langCode()) . ')' : '' ?></a>
+            <a class="rex-button" href="<?= $e(BitvTools::here(['bitv_export' => 'csv'])) ?>"><i class="rex-icon fa-solid fa-download"></i> Befunde als CSV<?= $multi ? ' (' . $e(BitvTools::langCode()) . ')' : '' ?></a>
             <form id="bitv-report-mail" class="ui-inline-form" action="<?= $e(BitvTools::here()) ?>" method="post">
                 <?= BitvTools::clangField() ?><?= $csrf->getHiddenField() ?>
-                <button class="btn btn-default" type="submit" name="bitv_report" value="mail"><i class="rex-icon fa-envelope-o"></i> Per E-Mail senden<?= $multi ? ' (' . $e(BitvTools::langCode()) . ')' : '' ?></button>
+                <button class="rex-button" type="submit" name="bitv_report" value="mail"><i class="rex-icon fa-regular fa-envelope"></i> Per E-Mail senden<?= $multi ? ' (' . $e(BitvTools::langCode()) . ')' : '' ?></button>
             </form>
             <?php else: ?>
             <form id="bitv-report-mail" class="ui-inline-form" action="<?= $e(BitvTools::here(['bitv_all' => 1])) ?>" method="post">
                 <?= BitvTools::clangField() ?><?= $csrf->getHiddenField() ?>
-                <button class="btn btn-default" type="submit" name="bitv_report" value="mail_all"><i class="rex-icon fa-envelope-o"></i> Alle Sprachen per E-Mail senden</button>
+                <button class="rex-button" type="submit" name="bitv_report" value="mail_all"><i class="rex-icon fa-regular fa-envelope"></i> Alle Sprachen per E-Mail senden</button>
             </form>
             <?php endif; ?>
-            <a class="btn btn-default" href="#" onclick="window.print();return false;"><i class="rex-icon fa-print"></i> Drucken / als PDF</a>
+            <a class="rex-button" href="#" data-bitv-print><i class="rex-icon fa-solid fa-print"></i> Drucken / als PDF</a>
         </div>
     </div>
 </div>
-<div class="bitv-report-paper"><?= $allLangs ? BitvReport::htmlAllLanguages() : BitvReport::html(false, null, $clang) ?></div>
-<script>
+<div class="bitv-report-paper" role="region" aria-label="Prüfbericht" tabindex="0"><?= $allLangs ? BitvReport::htmlAllLanguages() : BitvReport::html(false, null, $clang) ?></div>
+<script nonce="<?= Response::getNonce() ?>">
 (function () {
     var boxes = document.querySelectorAll('[data-bitv-toggle]'), key = 'bitv_report_sections', saved = null;
     try { saved = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { saved = null; }

@@ -12,10 +12,10 @@ use FriendsOfRedaxo\BitvTest\BitvCatalog;
 use FriendsOfRedaxo\BitvTest\BitvMedia;
 use FriendsOfRedaxo\BitvTest\BitvRules;
 
-require_once __DIR__ . '/../lib/BitvRules.php';
-require_once __DIR__ . '/../lib/BitvCatalog.php';
-require_once __DIR__ . '/../lib/BitvMedia.php'; // nur altIssue() (rein) wird getestet
-require_once __DIR__ . '/../lib/BitvBrowser.php'; // nur die reine Zuordnungstabelle (describe) wird getestet
+require_once __DIR__ . '/../src/BitvRules.php';
+require_once __DIR__ . '/../src/BitvCatalog.php';
+require_once __DIR__ . '/../src/BitvMedia.php'; // nur altIssue() (rein) wird getestet
+require_once __DIR__ . '/../src/BitvBrowser.php'; // nur die reine Zuordnungstabelle (describe) wird getestet
 
 $fail = 0;
 $count = 0;
@@ -228,7 +228,7 @@ if (
 }
 
 // Scanner je Sprache (AP2): verbindliche Signaturen, andere Bausteine rufen sie auf
-require_once __DIR__ . '/../lib/BitvScanner.php';
+require_once __DIR__ . '/../src/BitvScanner.php';
 $sig = static function (string $m): string {
     $r = new ReflectionMethod(\FriendsOfRedaxo\BitvTest\BitvScanner::class, $m);
     return implode(', ', array_map(static fn (ReflectionParameter $p): string => ($p->getType() ?? '') . ' $' . $p->getName() . ($p->isOptional() ? '=' . var_export($p->getDefaultValue(), true) : ''), $r->getParameters())) . ': ' . $r->getReturnType();
@@ -260,7 +260,7 @@ if (\FriendsOfRedaxo\BitvTest\BitvScanner::fingerprint('https://x.de/de/a/', 'im
 }
 
 // Doppelte Befunde: Schnellprüfung und Genaue Prüfung melden dasselbe Element
-require_once __DIR__ . '/../lib/BitvDedupe.php';
+require_once __DIR__ . '/../src/BitvDedupe.php';
 $b = static fn (string $test, string $snippet, string $severity = 'error', string $url = '/a/'): array => ['url' => $url, 'test' => $test, 'severity' => $severity, 'snippet' => $snippet];
 $s = static fn (string $rule, string $snippet, string $severity = 'error', string $url = '/a/'): array => ['url' => $url, 'rule' => $rule, 'severity' => $severity, 'snippet' => $snippet];
 $img = '<img src="/a.jpg" width="10">';

@@ -1,4 +1,17 @@
-# BITV-Test
+# BITV-Test für REDAXO 6
+
+> Dieser Branch (`redaxo-6`, Version 2.x) läuft nur mit REDAXO 6 und ist noch eine Beta. Für REDAXO 5 gilt der Branch `main` mit Version 1.x.
+
+## Installation
+
+Voraussetzungen: REDAXO 6, PHP 8.5 und YRewrite 3. Solange das AddOn nicht als Composer-Paket veröffentlicht ist, kommt der Ordner nach `addons/bitv_test` (im Projekt als Path-Repository eingetragen):
+
+```
+composer require friendsofredaxo/bitv_test:@dev
+php bin/console migrate
+```
+
+`migrate` legt Tabellen, Prüfschritte und das Medienfeld „Dekoratives Bild“ an und ist auch nach jedem Update nötig. Für Prüfläufe braucht der BITV-Test die Adresse der Website: eine Domain in YRewrite oder `REX_BASE_URL` in der `.env`.
 
 Prüfschritte zur **BITV 2.0 / WCAG 2.1 & 2.2 / EN 301 549** im REDAXO-Backend bewerten, den **Erfüllungsgrad** ermitteln und später einen Bericht erstellen. Aufbau wie das AddOn *Base Quality Check*: Prozent-Abzeichen im Hauptmenü und in den Tabs.
 
@@ -28,7 +41,7 @@ Die Prozentwerte in Menü und Tabs aktualisieren sich nach jeder Änderung.
 
 - **Website → Prüfen → Schnellprüfung:** ruft die Seiten schrittweise ab (REDAXO-Artikel, YForm-Detailseiten des URL-AddOns, auf Wunsch Offline-Seiten), prüft das HTML und listet die Befunde. Fortschritt und Abbrechen im Backend; sehr große Läufe übernimmt der Cronjob.
 - **Auto-Bewertung:** Schritte, die sich teilweise automatisch prüfen lassen, werden mit „automatisch“ vorbelegt. Eine eigene Bewertung ersetzt sie dauerhaft. Fehlende Befunde bedeuten nie „vollständig erfüllt“ (Ausnahme: reine Formalia wie die Sprachangabe). Ein Schritt zählt als geprüft, solange mindestens eine Seite ihn auslöst; fällt der letzte Auslöser weg, wird die automatische Bewertung zurückgenommen.
-- **Cronjob:** Einstellungen → Automatik → „Speichern und Cronjob einrichten“. Der Bericht kommt per E-Mail an die eingetragenen Adressen. **Der Cronjob läuft nur mit einem Systemcron** (`php redaxo/bin/console cronjob:run`, mindestens stündlich); Besuche im Frontend oder Backend starten ihn nicht. Dashboard und Automatik-Tab warnen, wenn er eingerichtet ist, aber seit dem Intervall plus einem Tag kein Lauf gestartet wurde. Ein unterbrochener Lauf wird innerhalb eines Prüfintervalls (mindestens 36 Stunden) weitergeführt; ein laufender Gesamtlauf wird nie doppelt gestartet.
+- **Cronjob:** Einstellungen → Automatik einschalten. Der Zeitplan steht fest im AddOn (Prüfung 3 Uhr, Aufräumen 4 Uhr, Berichte 6 Uhr); ob und an welchen Tagen geprüft wird, bestimmen die Einstellungen. Der Bericht kommt per E-Mail an die eingetragenen Adressen. **Der Cronjob läuft nur mit einem Systemcron** (`php bin/console cronjob:run`, mindestens stündlich); Besuche im Frontend oder Backend starten ihn nicht. Dashboard und Automatik-Tab warnen, wenn er eingerichtet ist, aber seit dem Intervall plus einem Tag kein Lauf gestartet wurde. Ein unterbrochener Lauf wird innerhalb eines Prüfintervalls (mindestens 36 Stunden) weitergeführt; ein laufender Gesamtlauf wird nie doppelt gestartet.
 - **Nach dem Speichern prüfen** (optional): prüft nur die geänderte Seite (nach der Antwort, ohne den Editor aufzuhalten; ohne die Einstellung bleibt nach einer Änderung ein Fragezeichen).
 - **Wochen- und Monatsbericht per E-Mail** (optional, standardmäßig aus): eigener Cronjob (täglich 6 Uhr) sendet montags den Wochen- und am 1. den Monatsbericht. **Chronik automatisch aufräumen** (optional, aus): eigener Cronjob (täglich 4 Uhr) löscht Chronik-Einträge, die älter sind als N Monate.
 - **Strukturverwaltung:** Die Artikelliste und die Kategorienliste haben eine Spalte „Barrierefreiheit“ mit dem Stand der automatischen Prüfung (Symbol und Text; bei Kategorien zusammengefasst über alle online stehenden Seiten, mit Link zur Sitemap). Sichtbar für Admins und das eigene Recht `bitv_test[structure]` (ohne Recht bleibt die Strukturverwaltung unverändert). Die Spalte wird nachträglich in die Strukturseite eingefügt (REDAXO hat dafür keinen Einhängepunkt).
@@ -58,7 +71,7 @@ Admins dürfen alles. Für andere Benutzer gibt es die Rechte `bitv_test[]` (Men
 
 ## Daten
 
-Zwölf Tabellen mit Präfix `rex_bitv_test_`: `catalog` (Prüfschritte), `results` und `history` (Bewertungen und Verlauf), `runs`, `scans` und `findings` (Prüfläufe, Befunde; `findings.recurring_of` verweist bei wiederkehrenden Befunden auf den aufgeführten), `pages`, `media` und `browser` (Seiten, Medien, Browser-Ergebnisse), `rescan` (Prüfung nach dem Speichern), `snapshots` (Tagesstände von Erfüllungsgrad, Fehlern und Hinweisen) und `events` (Prüfchronik: Läufe, Einzelprüfungen, Seitenänderungen, Bewertungen, Berichte; aufräumbar unter Einstellungen → Daten). Zwischenstände laufender Läufe liegen als `run_*.json` im Datenordner des AddOns. Beim **Deinstallieren werden alle Tabellen samt Bewertungen und der Datenordner gelöscht** (das Metainfo-Feld `med_decorative` des Medienpools bleibt).
+Zwölf Tabellen mit Präfix `rex_bitv_test_`: `catalog` (Prüfschritte), `results` und `history` (Bewertungen und Verlauf), `runs`, `scans` und `findings` (Prüfläufe, Befunde; `findings.recurring_of` verweist bei wiederkehrenden Befunden auf den aufgeführten), `pages`, `media` und `browser` (Seiten, Medien, Browser-Ergebnisse), `rescan` (Prüfung nach dem Speichern), `snapshots` (Tagesstände von Erfüllungsgrad, Fehlern und Hinweisen) und `events` (Prüfchronik: Läufe, Einzelprüfungen, Seitenänderungen, Bewertungen, Berichte; aufräumbar unter Einstellungen → Daten). Zwischenstände laufender Läufe liegen als `run_*.json` im Datenordner des AddOns. Nach dem Entfernen per Composer **löscht `php bin/console migrate:cleanup` alle Tabellen samt Bewertungen**.
 
 ## API
 
@@ -75,13 +88,13 @@ Die Genaue Prüfung läuft mit **axe-core** (Deque, MPL 2.0, mitgeliefert, ohne 
 
 ## Aufbau und Namensräume
 
-Alle Klassen in `lib/` liegen im Namespace `FriendsOfRedaxo\BitvTest` (zum Beispiel `FriendsOfRedaxo\BitvTest\BitvService`); Seiten und Boot-Dateien binden sie mit `use` ein. Ausnahme sind die drei Cronjob-Klassen (`lib/rex_cronjob_bitv_test*.php`): REDAXO sucht diese Typen unter ihrem globalen Klassennamen. Eigener Code sollte die Namen qualifizieren (`\FriendsOfRedaxo\BitvTest\BitvService`).
+Alle Klassen in `src/` liegen im Namespace `FriendsOfRedaxo\BitvTest` (zum Beispiel `FriendsOfRedaxo\BitvTest\BitvService`). Einstieg ist `BitvTestAddon` (Seiten, Rechte, Erweiterungspunkte), die Tabellen stehen in `Schema`, die Cronjobs in `BitvCron`.
 
-Für eine Übergangszeit funktionieren die alten Namen weiter: die globalen (`BitvService`, `BitvDeclaration`, auch `BitVCatalog` …) und der frühere Namespace `Getaweb\BitvTest`. Ein Autoloader legt beim ersten Zugriff einen Alias an.
+Die alten Namen aus 1.x (global `BitvDeclaration` und Namespace `Getaweb\BitvTest`) gibt es nicht mehr. Eigener Code schreibt `\FriendsOfRedaxo\BitvTest\BitvDeclaration`.
 
 ## Prüfregeln und Tests
 
-Die Prüfregeln stehen in `lib/BitvRules.php` und hängen nicht von REDAXO ab: `BitvRules::analyze($html, $options)` nimmt HTML entgegen und liefert Befunde (Regel, Prüfschritt, Schweregrad, Selektor, Ausschnitt). Abruf der Seiten, Einstellungen und Speichern übernimmt `BitvScanner`. So lässt sich dieselbe Klasse auch in anderen Werkzeugen einsetzen (zum Beispiel in einem Audit außerhalb von REDAXO).
+Die Prüfregeln stehen in `src/BitvRules.php` und hängen nicht von REDAXO ab: `BitvRules::analyze($html, $options)` nimmt HTML entgegen und liefert Befunde (Regel, Prüfschritt, Schweregrad, Selektor, Ausschnitt). Abruf der Seiten, Einstellungen und Speichern übernimmt `BitvScanner`. So lässt sich dieselbe Klasse auch in anderen Werkzeugen einsetzen (zum Beispiel in einem Audit außerhalb von REDAXO).
 
 Die Tests laufen ohne Abhängigkeiten:
 

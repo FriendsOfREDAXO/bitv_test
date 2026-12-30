@@ -11,17 +11,21 @@
  */
 namespace FriendsOfRedaxo\BitvTest;
 
+use Redaxo\Core\Config;
+use Redaxo\Core\Core;
+use Redaxo\Core\Database\Sql;
+use Redaxo\Core\Filesystem\Url;
+use Redaxo\Core\Http\Request;
+use Redaxo\Core\Language\Language;
+use Redaxo\Core\Log\Logger;
+use Redaxo\Core\Security\CsrfToken;
+use Redaxo\Core\Security\User;
+use Redaxo\Core\Translation\I18n;
 use Throwable;
-use rex;
-use rex_addon;
-use rex_clang;
-use rex_config;
-use rex_csrf_token;
-use rex_i18n;
-use rex_logger;
-use rex_sql;
-use rex_url;
-use rex_yrewrite;
+
+use function array_key_first;
+use function count;
+use function in_array;
 
 final class BitvService
 {
@@ -83,20 +87,13 @@ final class BitvService
         }
         $done = true;
         // Der Abgleich läuft nur, wenn sich Addon-Version oder Katalogdatei geändert haben (nicht bei jedem Backend-Aufruf)
-        $stamp = (string) rex_addon::get('bitv_test')->getVersion() . '|' . (string) @md5_file(__DIR__ . '/BitvCatalog.php');
-        if ((string) rex_config::get(BitvSettings::NS, 'catalog_stamp', '') === $stamp) {
+        $stamp = BitvTestAddon::instance()->getVersion() . '|' . (string) @md5_file(__DIR__ . '/BitvCatalog.php');
+        if ((string) Config::get(BitvSettings::NS, 'catalog_stamp', '') === $stamp) {
             return;
-        }
-        // Reparatur: Zeilen, die vor der Erweiterung der Gruppen angelegt wurden, haben ein leeres Prinzip
-        // (einmalig; das Merkmal steht in der Konfiguration, damit nicht jeder Backend-Aufruf ein UPDATE ausführt)
-        if (!rex_config::get(BitvSettings::NS, 'catalog_repaired', false)) {
-            $fix = rex_sql::factory();
-            $fix->setQuery('UPDATE ' . rex::getTable('bitv_test_catalog') . " SET principle = '5_general' WHERE principle = '' AND bitv_number REGEXP '^(5|6|7|11|12)\\\\.'");
-            rex_config::set(BitvSettings::NS, 'catalog_repaired', true);
         }
         $have = [];
         $fields = ['wcag_reference', 'wcag_level', 'principle', 'title', 'goal', 'instructions', 'test_type', 'declaration_text'];
-        foreach (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_catalog')) as $r) {
+        foreach (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog') as $r) {
             $have[$r['bitv_number']] = $r;
         }
         foreach (BitvCatalog::getCatalog() as $step) {
@@ -109,8 +106,8 @@ final class BitvService
                     }
                 }
                 if ($diff) {
-                    $upd = rex_sql::factory();
-                    $upd->setTable(rex::getTable('bitv_test_catalog'));
+                    $upd = Sql::factory();
+                    $upd->setTable(Core::TABLE_PREFIX . 'bitv_test_catalog');
                     $upd->setWhere(['bitv_number' => $step['bitv_number']]);
                     foreach ($diff as $f => $v) {
                         $upd->setValue($f, $v);
@@ -119,14 +116,14 @@ final class BitvService
                 }
                 continue;
             }
-            $ins = rex_sql::factory();
-            $ins->setTable(rex::getTable('bitv_test_catalog'));
+            $ins = Sql::factory();
+            $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_catalog');
             foreach (['bitv_number', 'wcag_reference', 'wcag_level', 'principle', 'title', 'goal', 'instructions', 'test_type', 'declaration_text'] as $f) {
                 $ins->setValue($f, $step[$f] ?? '');
             }
             $ins->insert();
         }
-        rex_config::set(BitvSettings::NS, 'catalog_stamp', $stamp);
+        Config::set(BitvSettings::NS, 'catalog_stamp', $stamp);
     }
 
     // ---- Sprachkontext: Jede Sprache ist ein eigener Prüfstand (eigene Run-Zeile, eigene Scans, Befunde, Verlauf) ----
@@ -140,7 +137,7 @@ final class BitvService
     /** Hauptsprache der Website (Startsprache). Einsprachige Websites kennen nur diese. */
     public static function mainClang(): int
     {
-        return (int) rex_clang::getStartId();
+        return (int) Language::getStartId();
     }
 
     /**
@@ -154,9 +151,11 @@ final class BitvService
         if (null !== self::$clang) {
             return self::$clang;
         }
-        if ('cli' !== PHP_SAPI && rex::isBackend() && ($user = rex::getUser())) {
-            $c = (int) rex_clang::getCurrentId();
-            if (rex_clang::exists($c) && self::hasClangPerm($user, $c)) {
+        if ('cli' !== PHP_SAPI && Core::isBackend() && ($user = Core::getUser())) {
+            // eigener Parameter clang der Seiten des AddOns, sonst die Sprache des Backends (Parameter language)
+            $c = Core::hasRequest() ? Request::request('clang', 'int', 0) : 0;
+            $c = $c > 0 ? $c : (int) Language::getCurrentId();
+            if (Language::exists($c) && self::hasClangPerm($user, $c)) {
                 return $c;
             }
             // Ohne Recht für die angeforderte Sprache (oder die Hauptsprache): die erste erlaubte, nie eine fremde Sprache
@@ -188,15 +187,15 @@ final class BitvService
 
     public static function isMultilingual(): bool
     {
-        return rex_clang::count() > 1;
+        return Language::count() > 1;
     }
 
     /** @return list<int> Sprachen, für die der Benutzer Rechte hat (ohne Benutzer, etwa in der Konsole: alle) */
     public static function allowedClangs(): array
     {
         $out = [];
-        $user = rex::getUser();
-        foreach (rex_clang::getAllIds() as $id) {
+        $user = Core::getUser();
+        foreach (Language::getAllIds() as $id) {
             if (self::hasClangPerm($user, (int) $id)) {
                 $out[] = (int) $id;
             }
@@ -208,12 +207,12 @@ final class BitvService
      * Sprachrecht wie im REDAXO-Kern: Admins und Websites mit nur einer Sprache haben es immer (dort wählen Rollen oft keine Sprache aus);
      * nur bei mehreren Sprachen zählt die Auswahl der Rolle. Ohne Benutzer (Konsole, Cronjob): immer.
      */
-    private static function hasClangPerm(?\rex_user $user, int $clang): bool
+    private static function hasClangPerm(?User $user, int $clang): bool
     {
-        if (!$user || $user->isAdmin() || rex_clang::count() <= 1) {
+        if (!$user || $user->admin || Language::count() <= 1) {
             return true;
         }
-        return $user->getComplexPerm('clang')->hasPerm($clang);
+        return (bool) $user->getComplexPerm('language')?->hasPerm($clang);
     }
 
     /** Backend-URL der aktuellen Seite; bei mehreren Sprachen mit clang-Parameter. @param array<string,mixed> $params */
@@ -222,7 +221,7 @@ final class BitvService
         if (self::isMultilingual()) {
             $params += ['clang' => self::clang()];
         }
-        return rex_url::currentBackendPage($params);
+        return Url::currentBackendPage($params);
     }
 
     /**
@@ -232,23 +231,23 @@ final class BitvService
     public static function runId(?int $clang = null): int
     {
         $c = $clang ?? self::clang();
-        if (!rex_clang::exists($c)) {
+        if (!Language::exists($c)) {
             $c = self::mainClang();
         }
         if (isset(self::$runIds[$c])) {
             return self::$runIds[$c];
         }
-        $t = rex::getTable('bitv_test_runs');
-        $find = static fn (): ?int => ($r = rex_sql::factory()->getArray('SELECT id FROM ' . $t . ' WHERE clang_id = :c ORDER BY id LIMIT 1', ['c' => $c])[0] ?? null) ? (int) $r['id'] : null;
+        $t = Core::TABLE_PREFIX . 'bitv_test_runs';
+        $find = static fn (): ?int => ($r = Sql::factory()->getArray('SELECT id FROM ' . $t . ' WHERE clang_id = :c ORDER BY id LIMIT 1', ['c' => $c])[0] ?? null) ? (int) $r['id'] : null;
         if (null !== ($id = $find())) {
             return self::$runIds[$c] = $id;
         }
         $main = self::mainClang();
         if ($c === $main) {
             // Bisherige Zeile (Stand vor der Mehrsprachigkeit) der Hauptsprache zuordnen
-            $old = rex_sql::factory()->getArray('SELECT id FROM ' . $t . ' WHERE clang_id IS NULL ORDER BY id LIMIT 1')[0] ?? null;
+            $old = Sql::factory()->getArray('SELECT id FROM ' . $t . ' WHERE clang_id IS NULL ORDER BY id LIMIT 1')[0] ?? null;
             if ($old) {
-                rex_sql::factory()->setQuery('UPDATE ' . $t . ' SET clang_id = :c WHERE id = :i AND clang_id IS NULL', ['c' => $c, 'i' => (int) $old['id']]);
+                Sql::factory()->setQuery('UPDATE ' . $t . ' SET clang_id = :c WHERE id = :i AND clang_id IS NULL', ['c' => $c, 'i' => (int) $old['id']]);
                 if (null !== ($id = $find())) {
                     return self::$runIds[$c] = $id;
                 }
@@ -256,17 +255,17 @@ final class BitvService
         }
         $name = 'Standardprüfung';
         if ($c !== $main) {
-            $name .= ' (' . strtoupper((string) rex_clang::get($c)?->getCode()) . ')';
+            $name .= ' (' . strtoupper((string) Language::get($c)?->code) . ')';
         }
         try {
-            $ins = rex_sql::factory();
+            $ins = Sql::factory();
             $ins->setTable($t);
             $ins->setValue('name', $name);
             $ins->setValue('description', '');
             $ins->setValue('scope', '');
             $ins->setValue('status', 'in_progress');
             $ins->setValue('wcag_level', 'AA');
-            $ins->setValue('started_at', rex_sql::datetime());
+            $ins->setValue('started_at', Sql::datetime());
             $ins->setValue('clang_id', $c);
             $ins->insert();
             return self::$runIds[$c] = (int) $ins->getLastId();
@@ -283,8 +282,8 @@ final class BitvService
     public static function lastScanId(?int $clang = null): ?int
     {
         $c = $clang ?? self::clang();
-        $row = rex_sql::factory()->getArray(
-            'SELECT id FROM ' . rex::getTable('bitv_test_scans') . " WHERE status = 'done' AND trigger_by <> 'einzeln' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m)) ORDER BY id DESC LIMIT 1",
+        $row = Sql::factory()->getArray(
+            'SELECT id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . " WHERE status = 'done' AND trigger_by <> 'einzeln' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m)) ORDER BY id DESC LIMIT 1",
             ['c' => $c, 'm' => self::mainClang()],
         )[0] ?? null;
         return $row ? (int) $row['id'] : null;
@@ -296,7 +295,7 @@ final class BitvService
         self::ensureCatalog();
         // Katalog je Anfrage nur einmal lesen und sortieren (die Abzeichen rufen steps() mehrfach auf); flushCache() leert den Merker
         if (null === self::$stepsCache) {
-            $rows = rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_catalog'));
+            $rows = Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog');
             usort($rows, static fn (array $a, array $b): int => strnatcmp((string) $a['bitv_number'], (string) $b['bitv_number']));
             self::$stepsCache = $rows;
         }
@@ -317,8 +316,8 @@ final class BitvService
     public static function logChange(int $catalogId, string $old, string $new, string $source, ?string $login, bool $noteChanged = false): void
     {
         self::flushCache();
-        $ins = rex_sql::factory();
-        $ins->setTable(rex::getTable('bitv_test_history'));
+        $ins = Sql::factory();
+        $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_history');
         $ins->setValue('test_id', self::runId());
         $ins->setValue('catalog_id', $catalogId);
         $ins->setValue('rating_old', '' !== $old ? $old : null);
@@ -326,7 +325,7 @@ final class BitvService
         $ins->setValue('note_changed', $noteChanged ? 1 : 0);
         $ins->setValue('source', $source);
         $ins->setValue('user_login', $login);
-        $ins->setValue('changed_at', rex_sql::datetime());
+        $ins->setValue('changed_at', Sql::datetime());
         $ins->insert();
         $c = self::catalogRow($catalogId);
         BitvEvents::record('rating', ['number' => $c['bitv_number'] ?? '', 'title' => $c['title'] ?? '', 'old' => $old, 'new' => $new, 'note' => $noteChanged, 'source' => $source] + (self::isMultilingual() ? ['clang' => self::clang()] : []), null, null, null, $login); // einsprachig: Angaben wie bisher
@@ -344,7 +343,7 @@ final class BitvService
             $main = self::mainClang();
             $pr = self::progress();
             $lastId = self::lastScanId($c);
-            $last = $lastId ? (rex_sql::factory()->getArray('SELECT id, urls_done, clang_id FROM ' . rex::getTable('bitv_test_scans') . ' WHERE id = :i', ['i' => $lastId])[0] ?? null) : null;
+            $last = $lastId ? (Sql::factory()->getArray('SELECT id, urls_done, clang_id FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . ' WHERE id = :i', ['i' => $lastId])[0] ?? null) : null;
             $cnt = ['error' => 0, 'warning' => 0];
             $urls = (int) ($last['urls_done'] ?? 0);
             if ($last) {
@@ -352,23 +351,23 @@ final class BitvService
                 $multi = self::isMultilingual();
                 $where = $multi ? ' AND (clang_id = :c OR (clang_id IS NULL AND :c = :m))' : '';
                 $par = ['s' => $lastId] + ($multi ? ['c' => $c, 'm' => $main] : []);
-                foreach (rex_sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND recurring_of IS NULL' . $where . ' GROUP BY severity', $par) as $r) {
+                foreach (Sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND recurring_of IS NULL' . $where . ' GROUP BY severity', $par) as $r) {
                     $cnt[$r['severity']] = (int) $r['n'];
                 }
                 if ($multi && null === $last['clang_id']) {
                     // Lauf über alle Sprachen: Seiten der Sprache zählen
-                    $urls = (int) (rex_sql::factory()->getArray('SELECT COUNT(*) n FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s AND ok = 1 AND clang_id = :c', ['s' => $lastId, 'c' => $c])[0]['n'] ?? 0);
+                    $urls = (int) (Sql::factory()->getArray('SELECT COUNT(*) n FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s AND ok = 1 AND clang_id = :c', ['s' => $lastId, 'c' => $c])[0]['n'] ?? 0);
                 }
             }
-            $sql = rex_sql::factory();
+            $sql = Sql::factory();
             $sql->setQuery(
-                'INSERT INTO ' . rex::getTable('bitv_test_snapshots') . ' (taken_on, clang_id, quota, rated, applicable, errors, warnings, urls) VALUES (:d, :c, :q, :r, :a, :e, :w, :u)'
+                'INSERT INTO ' . Core::TABLE_PREFIX . 'bitv_test_snapshots' . ' (taken_on, clang_id, quota, rated, applicable, errors, warnings, urls) VALUES (:d, :c, :q, :r, :a, :e, :w, :u)'
                 . ' ON DUPLICATE KEY UPDATE quota = VALUES(quota), rated = VALUES(rated), applicable = VALUES(applicable), errors = VALUES(errors), warnings = VALUES(warnings), urls = VALUES(urls)',
                 ['d' => date('Y-m-d'), 'c' => $c, 'q' => $pr['quota'], 'r' => $pr['rated'], 'a' => $pr['applicable'], 'e' => $cnt['error'], 'w' => $cnt['warning'], 'u' => $urls],
             );
         } catch (Throwable $e) {
             // Der Verlauf ist nur Zusatz und darf nie etwas stören, der Fehler steht aber im REDAXO-Systemlog (nicht still verschlucken)
-            rex_logger::logException($e);
+            Logger::logException($e);
         }
     }
 
@@ -383,7 +382,7 @@ final class BitvService
         if (null === $clang) {
             $queries = [];
             foreach (['bitv_test_results', 'bitv_test_findings', 'bitv_test_pages', 'bitv_test_scans', 'bitv_test_media', 'bitv_test_browser', 'bitv_test_history', 'bitv_test_rescan', 'bitv_test_events', 'bitv_test_snapshots'] as $t) {
-                $queries[] = ['DELETE FROM ' . rex::getTable($t), []];
+                $queries[] = ['DELETE FROM ' . Core::TABLE_PREFIX . $t, []];
             }
         } else {
             $m = self::mainClang();
@@ -391,23 +390,23 @@ final class BitvService
             $nullOrC = ' WHERE clang_id = :c OR (clang_id IS NULL AND :c = :m)';
             $run = self::runId($clang);
             $queries = [
-                ['DELETE FROM ' . rex::getTable('bitv_test_results') . ' WHERE test_id = :r', ['r' => $run]],
-                ['DELETE FROM ' . rex::getTable('bitv_test_history') . ' WHERE test_id = :r', ['r' => $run]],
-                ['DELETE FROM ' . rex::getTable('bitv_test_findings') . $nullOrC, $p],
-                ['DELETE FROM ' . rex::getTable('bitv_test_pages') . ' WHERE clang_id = :c', ['c' => $clang]],
-                ['DELETE FROM ' . rex::getTable('bitv_test_scans') . $nullOrC, $p],
-                ['DELETE FROM ' . rex::getTable('bitv_test_browser') . $nullOrC, $p],
-                ['DELETE FROM ' . rex::getTable('bitv_test_rescan') . ' WHERE clang_id = :c', ['c' => $clang]],
-                ['DELETE FROM ' . rex::getTable('bitv_test_events') . $nullOrC, $p],
-                ['DELETE FROM ' . rex::getTable('bitv_test_snapshots') . ' WHERE clang_id = :c', ['c' => $clang]],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE test_id = :r', ['r' => $run]],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_history' . ' WHERE test_id = :r', ['r' => $run]],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . $nullOrC, $p],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE clang_id = :c', ['c' => $clang]],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_scans' . $nullOrC, $p],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_browser' . $nullOrC, $p],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_rescan' . ' WHERE clang_id = :c', ['c' => $clang]],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_events' . $nullOrC, $p],
+                ['DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_snapshots' . ' WHERE clang_id = :c', ['c' => $clang]],
             ];
         }
         foreach ($queries as [$q, $par]) {
             try {
-                $sql = rex_sql::factory();
+                $sql = Sql::factory();
                 $sql->setQuery($q, $par);
                 $n += $sql->getRows();
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // Tabelle noch nicht angelegt (zum Beispiel die Chronik nach einem Update): nichts zu löschen
             }
         }
@@ -420,7 +419,7 @@ final class BitvService
      */
     public static function markWebsiteOnly(): int
     {
-        $user = rex::requireUser();
+        $user = Core::requireUser();
         $results = self::results();
         $n = 0;
         foreach (self::steps(null, true) as $s) {
@@ -428,8 +427,8 @@ final class BitvService
             if (!in_array($chapter, [5, 6, 7, 11, 12], true) || isset($results[(int) $s['id']])) {
                 continue;
             }
-            $ins = rex_sql::factory();
-            $ins->setTable(rex::getTable('bitv_test_results'));
+            $ins = Sql::factory();
+            $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_results');
             $ins->setValue('test_id', self::runId());
             $ins->setValue('catalog_id', (int) $s['id']);
             $ins->setValue('rating', 'not_applicable');
@@ -437,10 +436,10 @@ final class BitvService
             $ins->setValue('findings', '');
             $ins->setValue('source', 'manual');
             $ins->setValue('notes', 'Reine Website: EN-Kapitel 5–7, 11 und 12 betreffen Hardware, Software, Dokumente und Support und gelten hier nicht.');
-            $ins->setValue('reviewer_id', (int) $user->getId());
-            $ins->setValue('review_date', rex_sql::datetime());
+            $ins->setValue('reviewer_id', (int) $user->id);
+            $ins->setValue('review_date', Sql::datetime());
             $ins->insert();
-            self::logChange((int) $s['id'], '', 'not_applicable', 'manual', $user->getLogin(), true);
+            self::logChange((int) $s['id'], '', 'not_applicable', 'manual', $user->login, true);
             ++$n;
         }
         return $n;
@@ -455,7 +454,7 @@ final class BitvService
             return self::$resultsCache[$c];
         }
         $out = [];
-        foreach (rex_sql::factory()->getArray('SELECT * FROM ' . rex::getTable('bitv_test_results') . ' WHERE test_id = :t', ['t' => self::runId($c)]) as $r) {
+        foreach (Sql::factory()->getArray('SELECT * FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE test_id = :t', ['t' => self::runId($c)]) as $r) {
             $out[(int) $r['catalog_id']] = $r;
         }
         return self::$resultsCache[$c] = $out;
@@ -472,7 +471,7 @@ final class BitvService
      */
     public static function languageBreakdown(?int $scanId): array
     {
-        $langs = rex_clang::getAll();
+        $langs = Language::getAll();
         if (count($langs) < 2) {
             return [];
         }
@@ -484,7 +483,7 @@ final class BitvService
         }
         $pages = [];
         if ($scanId) {
-            foreach (rex_sql::factory()->getArray('SELECT clang_id, COUNT(*) n, SUM(ok = 1 AND errors = 0) clean, SUM(errors) e, SUM(warnings) w FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s AND ok = 1 GROUP BY clang_id', ['s' => $scanId]) as $r) {
+            foreach (Sql::factory()->getArray('SELECT clang_id, COUNT(*) n, SUM(ok = 1 AND errors = 0) clean, SUM(errors) e, SUM(warnings) w FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s AND ok = 1 GROUP BY clang_id', ['s' => $scanId]) as $r) {
                 $pages[(int) $r['clang_id']] = $r;
             }
         }
@@ -492,7 +491,7 @@ final class BitvService
         foreach ($langs as $id => $l) {
             $p = $pages[(int) $id] ?? [];
             $out[] = [
-                'id' => (int) $id, 'code' => (string) $l->getCode(), 'name' => rex_i18n::translate((string) $l->getName()),
+                'id' => (int) $id, 'code' => (string) $l->code, 'name' => I18n::translate((string) $l->name),
                 'urls' => (int) ($urls[(int) $id] ?? 0), 'checked' => (int) ($p['n'] ?? 0), 'clean' => (int) ($p['clean'] ?? 0),
                 'errors' => (int) ($p['e'] ?? 0), 'warnings' => (int) ($p['w'] ?? 0),
             ];
@@ -564,16 +563,16 @@ final class BitvService
     public static function setRescan(int $articleId, int $clang, int $errors, int $warnings, ?int $ts = null): void
     {
         self::$checkedMap = null; // Zwischenspeicher der Anfrage verwerfen
-        rex_sql::factory()->setQuery(
-            'INSERT INTO ' . rex::getTable('bitv_test_rescan') . ' (article_id, clang_id, errors, warnings, checked_at) VALUES (:a, :c, :e, :w, :t) ON DUPLICATE KEY UPDATE errors = VALUES(errors), warnings = VALUES(warnings), checked_at = VALUES(checked_at)',
-            ['a' => $articleId, 'c' => $clang, 'e' => $errors, 'w' => $warnings, 't' => rex_sql::datetime($ts ?? time())],
+        Sql::factory()->setQuery(
+            'INSERT INTO ' . Core::TABLE_PREFIX . 'bitv_test_rescan' . ' (article_id, clang_id, errors, warnings, checked_at) VALUES (:a, :c, :e, :w, :t) ON DUPLICATE KEY UPDATE errors = VALUES(errors), warnings = VALUES(warnings), checked_at = VALUES(checked_at)',
+            ['a' => $articleId, 'c' => $clang, 'e' => $errors, 'w' => $warnings, 't' => Sql::datetime($ts ?? time())],
         );
     }
 
     /** @return array{errors:int,warnings:int,ts:int,date:string,time:string}|null */
     public static function getRescan(int $articleId, int $clang): ?array
     {
-        $r = $articleId ? (rex_sql::factory()->getArray('SELECT errors, warnings, checked_at FROM ' . rex::getTable('bitv_test_rescan') . ' WHERE article_id = :a AND clang_id = :c', ['a' => $articleId, 'c' => $clang])[0] ?? null) : null;
+        $r = $articleId ? (Sql::factory()->getArray('SELECT errors, warnings, checked_at FROM ' . Core::TABLE_PREFIX . 'bitv_test_rescan' . ' WHERE article_id = :a AND clang_id = :c', ['a' => $articleId, 'c' => $clang])[0] ?? null) : null;
         if (!$r) {
             return null;
         }
@@ -604,10 +603,10 @@ final class BitvService
         $out = ['state' => 'none', 'errors' => 0, 'warnings' => 0, 'time' => ''];
         if ($last && $articleId) {
             // Seiten, die im Lauf nicht vorkommen (nie geprüft), haben keinen Stand: „keine Befunde“ wäre falsch
-            $checked = (int) (rex_sql::factory()->getArray('SELECT COUNT(*) c FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s AND article_id = :a AND clang_id = :c AND ok = 1', ['s' => $last, 'a' => $articleId, 'c' => $clang])[0]['c'] ?? 0);
+            $checked = (int) (Sql::factory()->getArray('SELECT COUNT(*) c FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s AND article_id = :a AND clang_id = :c AND ok = 1', ['s' => $last, 'a' => $articleId, 'c' => $clang])[0]['c'] ?? 0);
             if ($checked > 0) {
                 $cnt = ['error' => 0, 'warning' => 0];
-                foreach (rex_sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . rex::getTable('bitv_test_findings') . ' WHERE scan_id = :s AND article_id = :a AND url IN (SELECT url FROM ' . rex::getTable('bitv_test_pages') . ' WHERE scan_id = :s2 AND article_id = :a2 AND clang_id = :c) GROUP BY severity', ['s' => $last, 'a' => $articleId, 's2' => $last, 'a2' => $articleId, 'c' => $clang]) as $r) {
+                foreach (Sql::factory()->getArray('SELECT severity, COUNT(*) n FROM ' . Core::TABLE_PREFIX . 'bitv_test_findings' . ' WHERE scan_id = :s AND article_id = :a AND url IN (SELECT url FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' WHERE scan_id = :s2 AND article_id = :a2 AND clang_id = :c) GROUP BY severity', ['s' => $last, 'a' => $articleId, 's2' => $last, 'a2' => $articleId, 'c' => $clang]) as $r) {
                     $cnt[$r['severity']] = (int) $r['n'];
                 }
                 $out = ['state' => $cnt['error'] ? 'bad' : ($cnt['warning'] ? 'warn' : 'ok'), 'errors' => $cnt['error'], 'warnings' => $cnt['warning'], 'time' => ''];
@@ -623,7 +622,7 @@ final class BitvService
     public static function articleLevel(int $articleId, int $clang): string
     {
         $st = self::articleStatus($articleId, $clang);
-        $url = class_exists('rex_yrewrite') ? (string) rex_yrewrite::getFullUrlByArticleId($articleId, $clang) : '';
+        $url = (string) BitvTools::articleUrl($articleId, $clang);
         $browser = '' !== $url ? (BitvBrowser::all($url, true)[$url] ?? null) : null;
         if ($browser && BitvBrowser::isStale((int) $browser['ts'], $articleId)) {
             $browser = null;
@@ -655,11 +654,26 @@ final class BitvService
     {
         if (null === self::$changedMap) {
             self::$changedMap = [];
+            // Geändert ist eine Seite, wenn sich der Artikel, ein Block oder (laut Chronik) der Inhalt geändert hat: Gelöschte oder
+            // offline geschaltete Blöcke hinterlassen kein Änderungsdatum, deshalb zählen auch die Ereignisse „Seite geändert“.
+            $queries = [
+                'SELECT id a, NULL c, updatedate t FROM ' . Core::TABLE_PREFIX . 'article',
+                'SELECT article_id a, language_id c, MAX(updatedate) t FROM ' . Core::TABLE_PREFIX . 'article_slice WHERE revision = 0 GROUP BY article_id, language_id',
+            ];
+            if (BitvEvents::ensure()) {
+                $queries[] = 'SELECT article_id a, clang_id c, MAX(occurred_at) t FROM ' . Core::TABLE_PREFIX . "bitv_test_events WHERE type = 'changed' AND article_id IS NOT NULL GROUP BY article_id, clang_id";
+            }
+            $languages = Language::getAllIds();
             // Beide Zeiten (Änderung, Prüfung) werden in PHP umgerechnet: UNIX_TIMESTAMP() nutzt die Zeitzone der DB-Sitzung und verschob das Fragezeichen um Stunden
-            foreach (rex_sql::factory()->getArray('SELECT id, clang_id, updatedate FROM ' . rex::getTable('article')) as $r) {
-                $t = null !== $r['updatedate'] ? (int) strtotime((string) $r['updatedate']) : 0;
-                self::$changedMap[$r['id'] . '-' . $r['clang_id']] = $t;
-                self::$changedMap[$r['id'] . '-*'] = max(self::$changedMap[$r['id'] . '-*'] ?? 0, $t);
+            foreach ($queries as $query) {
+                foreach (Sql::factory()->getArray($query) as $r) {
+                    $t = null !== $r['t'] ? (int) strtotime((string) $r['t']) : 0;
+                    // ohne Sprache (Artikel selbst, Altbestand der Chronik): gilt für alle Sprachen
+                    foreach (null === $r['c'] ? $languages : [(int) $r['c']] as $c) {
+                        self::$changedMap[$r['a'] . '-' . $c] = max(self::$changedMap[$r['a'] . '-' . $c] ?? 0, $t);
+                    }
+                    self::$changedMap[$r['a'] . '-*'] = max(self::$changedMap[$r['a'] . '-*'] ?? 0, $t);
+                }
             }
         }
         return self::$changedMap[$articleId . '-' . (null === $clang ? '*' : $clang)] ?? 0;
@@ -671,7 +685,7 @@ final class BitvService
         if (null === self::$checkedMap) {
             self::$checkedMap = [];
             // nur Seiten, die wirklich abrufbar waren (ok = 1): ein 500 oder eine Zeitüberschreitung ist keine Prüfung
-            foreach (rex_sql::factory()->getArray('SELECT p.article_id a, p.clang_id c, MAX(p.checked_at) t FROM ' . rex::getTable('bitv_test_pages') . ' p WHERE p.article_id IS NOT NULL AND p.ok = 1 GROUP BY p.article_id, p.clang_id') as $r) {
+            foreach (Sql::factory()->getArray('SELECT p.article_id a, p.clang_id c, MAX(p.checked_at) t FROM ' . Core::TABLE_PREFIX . 'bitv_test_pages' . ' p WHERE p.article_id IS NOT NULL AND p.ok = 1 GROUP BY p.article_id, p.clang_id') as $r) {
                 self::$checkedMap[$r['a'] . '-' . $r['c']] = (int) strtotime((string) $r['t']);
             }
         }
@@ -681,26 +695,26 @@ final class BitvService
 
     public static function canEdit(): bool
     {
-        $user = rex::getUser();
-        return $user && ($user->isAdmin() || $user->hasPerm('bitv_test[test]'));
+        $user = Core::getUser();
+        return $user && ($user->admin || $user->hasPerm('bitv_test[test]'));
     }
 
     /** Speichert die Bewertungen eines Tabs. @return string|null Fehlermeldung, '' = gespeichert, null = nichts zu tun */
     public static function handleSave(string $principle): ?string
     {
-        if ('save' !== rex_post('bitv_action', 'string')) {
+        if ('save' !== Request::post('bitv_action', 'string')) {
             return null;
         }
         if (!self::canEdit()) {
             return 'Dafür fehlt Ihnen das Recht.';
         }
-        if (!rex_csrf_token::factory(self::CSRF_ID)->isValid()) {
-            return rex_i18n::msg('csrf_token_invalid');
+        if (!CsrfToken::factory(self::CSRF_ID)->isValid()) {
+            return I18n::msg('csrf_token_invalid');
         }
-        $ratings = rex_post('rating', 'array', []);
-        $notes = rex_post('notes', 'array', []);
-        $user = rex::requireUser();
-        $userId = (int) $user->getId();
+        $ratings = Request::post('rating', 'array', []);
+        $notes = Request::post('notes', 'array', []);
+        $user = Core::requireUser();
+        $userId = (int) $user->id;
         $current = self::results();
         foreach (self::steps($principle) as $s) {
             $id = (int) $s['id'];
@@ -716,11 +730,11 @@ final class BitvService
             if ($cur && 'auto' === ($cur['source'] ?? 'manual') && $rating === $oldRating && !$noteChanged) {
                 continue;
             }
-            $del = rex_sql::factory();
-            $del->setQuery('DELETE FROM ' . rex::getTable('bitv_test_results') . ' WHERE test_id = :t AND catalog_id = :c', ['t' => self::runId(), 'c' => $id]);
+            $del = Sql::factory();
+            $del->setQuery('DELETE FROM ' . Core::TABLE_PREFIX . 'bitv_test_results' . ' WHERE test_id = :t AND catalog_id = :c', ['t' => self::runId(), 'c' => $id]);
             if ('' !== $rating) {
-                $ins = rex_sql::factory();
-                $ins->setTable(rex::getTable('bitv_test_results'));
+                $ins = Sql::factory();
+                $ins->setTable(Core::TABLE_PREFIX . 'bitv_test_results');
                 $ins->setValue('test_id', self::runId());
                 $ins->setValue('catalog_id', $id);
                 $ins->setValue('rating', $rating);
@@ -729,10 +743,10 @@ final class BitvService
                 $ins->setValue('source', 'manual');
                 $ins->setValue('notes', $note);
                 $ins->setValue('reviewer_id', $userId);
-                $ins->setValue('review_date', rex_sql::datetime());
+                $ins->setValue('review_date', Sql::datetime());
                 $ins->insert();
             }
-            self::logChange($id, $oldRating, $rating, 'manual', $user->getLogin(), $noteChanged);
+            self::logChange($id, $oldRating, $rating, 'manual', $user->login, $noteChanged);
         }
         return '';
     }
@@ -743,8 +757,8 @@ final class BitvService
         // je Seite: nach der letzten Prüfung dieser Seite geändert (Lauf oder Einzelprüfung); nie geprüfte Seiten zählen nicht als „geändert“
         // Mehrsprachig zählen nur die Seiten der Sprache (Standard: aktuelle Sprache), einsprachig alle wie bisher
         $n = 0;
-        $only = self::isMultilingual() ? ' AND clang_id = ' . (int) ($clang ?? self::clang()) : '';
-        foreach (rex_sql::factory()->getArray('SELECT id, clang_id FROM ' . rex::getTable('article') . ' WHERE status = 1' . $only) as $a) {
+        $only = self::isMultilingual() ? ' AND language_id = ' . (int) ($clang ?? self::clang()) : '';
+        foreach (Sql::factory()->getArray('SELECT article_id AS id, language_id AS clang_id FROM ' . Core::TABLE_PREFIX . 'article_translation WHERE status = 1' . $only) as $a) {
             $checked = self::lastCheckTs((int) $a['id'], (int) $a['clang_id']);
             if ($checked > 0 && self::articleChanged((int) $a['id'], (int) $a['clang_id']) > $checked) {
                 ++$n;
@@ -756,6 +770,6 @@ final class BitvService
     /** Katalogzeile eines Prüfschritts (Nummer, Titel) für die Chronik. @return array<string,mixed> */
     private static function catalogRow(int $id): array
     {
-        return rex_sql::factory()->getArray('SELECT bitv_number, title FROM ' . rex::getTable('bitv_test_catalog') . ' WHERE id = :i', ['i' => $id])[0] ?? [];
+        return Sql::factory()->getArray('SELECT bitv_number, title FROM ' . Core::TABLE_PREFIX . 'bitv_test_catalog' . ' WHERE id = :i', ['i' => $id])[0] ?? [];
     }
 }
